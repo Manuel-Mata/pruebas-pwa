@@ -10,3 +10,10 @@ services:
       - "8080:8080"
     volumes:
       - ./realm-gestopago.json:/opt/keycloak/data/import/realm-gestopago.json:ro
+
+  mailpit:
+    image: public.ecr.aws/supabase/mailpit:v1.31.3
+    container_name: mailpit-pwa
+    ports:
+      - "1025:1025"
+      - "8025:8025"

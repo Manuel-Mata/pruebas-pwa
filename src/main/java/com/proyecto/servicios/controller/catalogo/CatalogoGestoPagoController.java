@@ -6,6 +6,7 @@ import com.proyecto.servicios.service.catalogo.CatalogoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -38,5 +39,13 @@ public class CatalogoGestoPagoController {
     public ResponseEntity<List<ProductoCatalogoResponse>> obtenerProductos(
             @RequestParam(required = false) Integer idServicio) {
         return ResponseEntity.ok(catalogoService.obtenerProductos(idServicio));
+    }
+
+    /**
+     * Devuelve el detalle de un producto del catálogo sincronizado por su idProducto.
+     */
+    @GetMapping("/productos/{idProducto}")
+    public ResponseEntity<ProductoCatalogoResponse> obtenerProducto(@PathVariable Integer idProducto) {
+        return ResponseEntity.ok(catalogoService.obtenerProductoPorId(idProducto));
     }
 }

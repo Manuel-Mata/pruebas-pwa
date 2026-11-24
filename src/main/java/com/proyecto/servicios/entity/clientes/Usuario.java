@@ -46,4 +46,7 @@ public class Usuario {
 
     @Column(name = "password_hash", nullable = false, length = 60)
     private String passwordHash;
+
+    @Column(name = "token_activo", columnDefinition = "TEXT")
+    private String tokenActivo;
 }

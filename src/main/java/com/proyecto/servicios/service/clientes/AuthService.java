@@ -102,11 +102,15 @@ public class AuthService {
         // Valida el OTP (lanza excepción si falla)
         otpService.validar(usuario.getId(), codigoIngresado);
 
-        // Genera y devuelve el JWT
+        // Fase 4: generar el token UNA vez y registrarlo como el único activo
+        String token = jwtService.generar(usuario);
+        usuarioRepository.actualizarTokenActivo(usuario.getId(), token);
+
+        // Devuelve el JWT
         LoginResponse respuesta = new LoginResponse();
         respuesta.setCodigo(200);
         respuesta.setMensaje("Autenticación exitosa.");
-        respuesta.setToken(jwtService.generar(usuario));
+        respuesta.setToken(token);
         respuesta.setTipo("Bearer");
         respuesta.setExpiraEnSegundos(jwtService.segundosDeVigencia());
         log.info("Login completado con 2FA. usuarioId={}", usuario.getId());

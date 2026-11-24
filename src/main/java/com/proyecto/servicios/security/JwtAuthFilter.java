@@ -32,9 +32,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String cabecera = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (cabecera != null && cabecera.startsWith("Bearer ")) {
             try {
-                Claims claims = jwtService.validar(cabecera.substring(7).trim());
+                String rawToken = cabecera.substring(7).trim();
+                Claims claims = jwtService.validar(rawToken);
                 usuarioRepository.findByCorreo(claims.getSubject())
                         .filter(u -> Boolean.TRUE.equals(u.getActivo()))
+                        .filter(u -> rawToken.equals(u.getTokenActivo()))
                         .ifPresent(u -> {
                             var auth = new UsernamePasswordAuthenticationToken(
                                     u.getCorreo(), null, List.of(new SimpleGrantedAuthority("ROLE_USER")));

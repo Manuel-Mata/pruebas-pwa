@@ -14,4 +14,6 @@ public interface TransaccionRepository extends JpaRepository<Transaccion, Long> 
     // Para el proceso de reconciliación: transacciones que quedaron en espera
     // de confirmTx.do (timeout de 62s superado sin respuesta de sendTx).
     List<Transaccion> findByEstado(EstadoTransaccion estado);
+
+    List<Transaccion> findByCuenta_Cliente_IdOrderByFechaSolicitudDesc(Long clienteId);
 }

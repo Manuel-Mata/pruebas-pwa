@@ -21,4 +21,9 @@ public interface CatalogoService {
      * @param idServicio filtro opcional; si es null, regresa todos los productos del snapshot.
      */
     List<ProductoCatalogoResponse> obtenerProductos(Integer idServicio);
+
+    /**
+     * Devuelve un producto del último snapshot por su idProducto.
+     */
+    ProductoCatalogoResponse obtenerProductoPorId(Integer idProducto);
 }
