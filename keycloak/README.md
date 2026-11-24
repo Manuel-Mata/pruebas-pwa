@@ -19,10 +19,9 @@ Si ya existe un contenedor viejo con el mismo nombre, borralo primero:
 - Consola admin: http://localhost:8080  (admin / admin, solo desarrollo)
 - Realm: `gestopago`
 
-## Clients
-- `web-app`        - publico + PKCE (SPA React). Redirect: http://localhost:5173/*
-- `mobile-app`     - publico + PKCE (Flutter).   Redirect: com.pwa.mobile://login
-- `backend-service`- confidencial + Service Account (M2M / client credentials)
+## Client
+- `backend-service` - confidencial + Service Account (service-to-service / client credentials).
+  Con su clientId + clientSecret se genera el token que protege la API.
 
 ## Endpoints del realm
 - Issuer:    http://localhost:8080/realms/gestopago

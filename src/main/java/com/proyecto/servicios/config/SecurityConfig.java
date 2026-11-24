@@ -5,6 +5,7 @@ import com.proyecto.servicios.model.GenericResponse;
 import com.proyecto.servicios.repositorys.clientes.UsuarioRepository;
 import com.proyecto.servicios.security.JwtAuthFilter;
 import com.proyecto.servicios.security.JwtService;
+import com.proyecto.servicios.security.KeycloakRealmRoleConverter;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -19,6 +20,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.core.annotation.Order;
 
 import java.io.IOException;
 
@@ -30,8 +32,28 @@ public class SecurityConfig {
     private final JwtService jwtService;
     private final UsuarioRepository usuarioRepository;
     private final ObjectMapper objectMapper;
+    private final KeycloakRealmRoleConverter keycloakRealmRoleConverter;
 
     @Bean
+    @Order(1)
+    public SecurityFilterChain keycloakFilterChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher("/api/**")
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(st -> st.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(a -> a.anyRequest().authenticated())
+            .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
+                    jwt.jwtAuthenticationConverter(keycloakRealmRoleConverter)))
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint((req, res, ex) ->
+                    escribir(res, 401, "Autenticaci\u00f3n requerida: token ausente, inv\u00e1lido o vencido."))
+                .accessDeniedHandler((req, res, ex) ->
+                    escribir(res, 403, "No tiene permisos para acceder a este recurso.")));
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)

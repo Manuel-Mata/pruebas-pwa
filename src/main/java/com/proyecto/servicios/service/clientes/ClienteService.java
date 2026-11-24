@@ -40,7 +40,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.OffsetDateTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
@@ -113,15 +112,20 @@ public class ClienteService {
 
     @Transactional(readOnly = true)
     public ClienteDetalleResponse obtenerPorId(Long id) {
+        return construirDetalle(id);
+    }
+
+    private ClienteDetalleResponse construirDetalle(Long id) {
         Cliente cliente = clienteRepository.findById(id)
                 .orElseThrow(ClienteNoEncontradoException::new);
-        
+
         Domicilio domicilio = domicilioRepository.findByClienteId(id).orElse(null);
         List<Cuenta> cuentas = cuentaRepository.findByClienteId(id);
 
         return mapearADetalle(cliente, domicilio, cuentas);
     }
 
+    @Transactional
     public ClienteDetalleResponse actualizar(Long id, ClienteActualizacionRequest r) {
         if (!r.tieneCambios()) {
             throw new ErrorValidacionException("Debe enviar al menos un campo para actualizar.");
@@ -139,7 +143,7 @@ public class ClienteService {
         }
 
         persistenciaService.aplicarActualizacion(id, r, resultadoPostal);
-        return obtenerPorId(id);
+        return construirDetalle(id);
     }
 
     public ClienteDetalleResponse actualizar(ClienteActualizacionRequest r) {
