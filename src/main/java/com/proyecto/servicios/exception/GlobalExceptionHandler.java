@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.proyecto.servicios.exception.onboarding.CorreoDuplicadoException;
 import com.proyecto.servicios.exception.onboarding.CurpDuplicadaException;
 import com.proyecto.servicios.exception.onboarding.OnboardingException;
+import com.proyecto.servicios.exception.onboarding.OtpInvalidoException;
+import com.proyecto.servicios.exception.onboarding.OtpMaxIntentosException;
 import com.proyecto.servicios.exception.onboarding.RfcDuplicadoException;
 import com.proyecto.servicios.model.GenericResponse;
 import jakarta.validation.ConstraintViolation;
@@ -223,5 +225,17 @@ public class GlobalExceptionHandler {
                 ex.getClass().getSimpleName(), ex.getMessage());
         return ResponseEntity.status(ex.getStatus())
                 .body(GenericResponse.error(ex.getStatus().value(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(OtpInvalidoException.class)
+    public ResponseEntity<GenericResponse<Void>> handleOtpInvalido(OtpInvalidoException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(GenericResponse.error(HttpStatus.UNAUTHORIZED.value(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(OtpMaxIntentosException.class)
+    public ResponseEntity<GenericResponse<Void>> handleOtpMaxIntentos(OtpMaxIntentosException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(GenericResponse.error(HttpStatus.UNAUTHORIZED.value(), ex.getMessage()));
     }
 }

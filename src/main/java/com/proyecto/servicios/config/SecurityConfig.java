@@ -66,7 +66,7 @@ public class SecurityConfig {
                 .accessDeniedHandler((req, res, ex) ->
                     escribir(res, 403, "No tiene permisos para acceder a este recurso.")))
             .authorizeHttpRequests(a -> a
-                .requestMatchers(HttpMethod.POST, "/auth/login", "/clientes").permitAll()
+                .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/verify-otp", "/clientes").permitAll()
                 .requestMatchers("/catalogos/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
                                  "/actuator/health", "/error").permitAll()
