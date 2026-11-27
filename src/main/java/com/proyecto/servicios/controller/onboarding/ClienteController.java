@@ -8,12 +8,15 @@ import com.proyecto.servicios.model.ClienteRegistroRequest;
 import com.proyecto.servicios.model.ClienteRegistroResponse;
 import com.proyecto.servicios.model.ClienteResumenResponse;
 import com.proyecto.servicios.model.GenericResponse;
+import com.proyecto.servicios.model.MiPerfilActualizacionRequest;
 import com.proyecto.servicios.model.PaginaResponse;
 import com.proyecto.servicios.service.clientes.ClienteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,6 +35,18 @@ public class ClienteController {
         ClienteRegistroResponse response = clienteService.registrarCliente(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(GenericResponse.exito(HttpStatus.CREATED.value(), "Cliente registrado exitosamente.", response));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<GenericResponse<ClienteDetalleResponse>> miPerfil(Authentication auth) {
+        return ResponseEntity.ok(GenericResponse.exito("Perfil obtenido.", clienteService.obtenerMiPerfil(auth.getName())));
+    }
+
+    @PatchMapping("/me")
+    public ResponseEntity<GenericResponse<ClienteDetalleResponse>> actualizarMiPerfil(
+            @Valid @RequestBody MiPerfilActualizacionRequest request, Authentication auth) {
+        return ResponseEntity.ok(GenericResponse.exito("Perfil actualizado.",
+                clienteService.actualizarMiPerfil(auth.getName(), request)));
     }
 
     @PostMapping("/buscar")

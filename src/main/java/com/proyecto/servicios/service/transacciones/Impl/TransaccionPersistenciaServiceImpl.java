@@ -37,7 +37,7 @@ public class TransaccionPersistenciaServiceImpl implements TransaccionPersistenc
     @Transactional
     public Transaccion registrarIntento(Long cuentaId, Integer idServicio, Integer idProducto,
                                          String referenciaPago, BigDecimal monto, String upc, String payloadOriginal,
-                                         String correoAutenticado) {
+                                         String correoAutenticado, String productoNombre, String servicioNombre) {
 
         if (transaccionRepository.findByUpc(upc).isPresent()) {
             throw new TransaccionDuplicadaException(upc);
@@ -71,6 +71,8 @@ public class TransaccionPersistenciaServiceImpl implements TransaccionPersistenc
                 .referenciaPago(referenciaPago)
                 .monto(monto)
                 .payloadOriginal(payloadOriginal)
+                .productoNombre(productoNombre)
+                .servicioNombre(servicioNombre)
                 .estado(EstadoTransaccion.PENDIENTE)
                 .build();
 

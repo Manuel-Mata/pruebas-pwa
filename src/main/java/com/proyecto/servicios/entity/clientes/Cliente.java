@@ -70,16 +70,16 @@ public class Cliente {
     @Column(name = "correo", nullable = false, length = 100, unique = true)
     private String correo;
 
-    @Column(name = "nombre", nullable = false, length = 50)
+    @Column(name = "nombre", nullable = false, length = 255)
     private String nombre;
 
-    @Column(name = "segundo_nombre", length = 50)
+    @Column(name = "segundo_nombre", length = 255)
     private String segundoNombre;
 
-    @Column(name = "apellido_paterno", nullable = false, length = 50)
+    @Column(name = "apellido_paterno", nullable = false, length = 255)
     private String apellidoPaterno;
 
-    @Column(name = "apellido_materno", nullable = false, length = 50)
+    @Column(name = "apellido_materno", nullable = false, length = 255)
     private String apellidoMaterno;
 
     @Enumerated(EnumType.STRING)

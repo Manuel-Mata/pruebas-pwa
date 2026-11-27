@@ -78,7 +78,7 @@ public class TransaccionServiceImpl implements TransaccionService {
         Transaccion transaccion = persistenciaService.registrarIntento(
                 request.getCuentaId(), request.getIdServicio(), request.getIdProducto(),
                 request.getReferenciaPago(), producto.getPrecio(), request.getIdempotencyKey(), payloadJson,
-                correoAutenticado);
+                correoAutenticado, producto.getProducto(), producto.getServicio());
 
         String signed = encryptionService.encriptar(payloadJson);
         String random = UUID.randomUUID().toString();
@@ -154,6 +154,8 @@ public class TransaccionServiceImpl implements TransaccionService {
     private TransaccionResponse mapearRespuesta(Transaccion t) {
         return new TransaccionResponse(
                 t.getId(), t.getUpc(), t.getEstado(), t.getMonto(),
-                t.getIdTxGestoPago(), t.getNumAutorizacion(), t.getMensajeTexto(), t.getFechaSolicitud());
+                t.getIdTxGestoPago(), t.getNumAutorizacion(), t.getMensajeTexto(), t.getFechaSolicitud(),
+                t.getProductoNombre(), t.getServicioNombre(), t.getReferenciaPago(),
+                t.getIdServicio(), t.getIdProducto());
     }
 }

@@ -5,11 +5,15 @@ import com.proyecto.servicios.model.PaginaResponse;
 import com.proyecto.servicios.model.UsuarioAgregarRequest;
 import com.proyecto.servicios.model.UsuarioBusquedaRequest;
 import com.proyecto.servicios.model.UsuarioResponse;
+import com.proyecto.servicios.model.UsuarioRolRequest;
 import com.proyecto.servicios.service.clientes.UsuarioService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,5 +40,14 @@ public class UsuarioController {
         UsuarioResponse response = usuarioService.agregar(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(GenericResponse.exito(HttpStatus.CREATED.value(), "Usuario agregado exitosamente.", response));
+    }
+
+    @PatchMapping("/{id}/rol")
+    public ResponseEntity<GenericResponse<UsuarioResponse>> cambiarRol(
+            @PathVariable Long id,
+            @Valid @RequestBody UsuarioRolRequest request,
+            Authentication authentication) {
+        UsuarioResponse response = usuarioService.cambiarRol(id, request.getRol(), authentication.getName());
+        return ResponseEntity.ok(GenericResponse.exito("Rol actualizado exitosamente.", response));
     }
 }

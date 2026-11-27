@@ -1,5 +1,6 @@
 package com.proyecto.servicios.entity.clientes;
 
+import com.proyecto.servicios.enums.Rol;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -49,4 +50,9 @@ public class Usuario {
 
     @Column(name = "token_activo", columnDefinition = "TEXT")
     private String tokenActivo;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rol", nullable = false, length = 20)
+    private Rol rol = Rol.USER;
 }

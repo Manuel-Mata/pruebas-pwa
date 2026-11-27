@@ -83,4 +83,10 @@ public class Transaccion {
     @Builder.Default
     @Column(name = "intentos_confirmacion", nullable = false)
     private Integer intentosConfirmacion = 0;
+
+    @Column(name = "producto_nombre", length = 150)
+    private String productoNombre;
+
+    @Column(name = "servicio_nombre", length = 150)
+    private String servicioNombre;
 }

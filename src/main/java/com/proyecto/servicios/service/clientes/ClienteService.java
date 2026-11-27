@@ -14,6 +14,7 @@ import com.proyecto.servicios.model.ClienteRegistroResponse;
 import com.proyecto.servicios.model.ClienteBusquedaRequest;
 import com.proyecto.servicios.model.ClienteFiltro;
 import com.proyecto.servicios.model.ClienteResumenResponse;
+import com.proyecto.servicios.model.MiPerfilActualizacionRequest;
 import com.proyecto.servicios.model.PaginaResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -109,6 +110,20 @@ public class ClienteService {
     }
 
     private boolean esVacio(String s) { return s == null || s.isBlank(); }
+
+    @Transactional(readOnly = true)
+    public ClienteDetalleResponse obtenerMiPerfil(String correo) {
+        Usuario u = usuarioRepository.findByCorreo(correo.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(UsuarioNoEncontradoException::new);
+        return obtenerPorId(u.getCliente().getId());
+    }
+
+    @Transactional
+    public ClienteDetalleResponse actualizarMiPerfil(String correo, MiPerfilActualizacionRequest req) {
+        Usuario u = usuarioRepository.findByCorreo(correo.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(UsuarioNoEncontradoException::new);
+        return actualizar(u.getCliente().getId(), req.toClienteActualizacionRequest(u.getCliente().getId()));
+    }
 
     @Transactional(readOnly = true)
     public ClienteDetalleResponse obtenerPorId(Long id) {

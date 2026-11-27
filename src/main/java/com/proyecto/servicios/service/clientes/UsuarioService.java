@@ -2,10 +2,13 @@ package com.proyecto.servicios.service.clientes;
 
 import com.proyecto.servicios.entity.clientes.Cliente;
 import com.proyecto.servicios.entity.clientes.Usuario;
+import com.proyecto.servicios.enums.Rol;
+import com.proyecto.servicios.exception.OperacionNoAutorizadaException;
 import com.proyecto.servicios.exception.onboarding.ClienteInactivoException;
 import com.proyecto.servicios.exception.onboarding.ClienteNoEncontradoException;
 import com.proyecto.servicios.exception.onboarding.ContrasenaInvalidaException;
 import com.proyecto.servicios.exception.onboarding.CorreoDuplicadoException;
+import com.proyecto.servicios.exception.onboarding.UsuarioNoEncontradoException;
 import com.proyecto.servicios.exception.onboarding.UsuarioYaExisteException;
 import com.proyecto.servicios.model.PaginaResponse;
 import com.proyecto.servicios.model.UsuarioAgregarRequest;
@@ -77,6 +80,20 @@ public class UsuarioService {
         usuario.setCorreo(cliente.getCorreo());
         usuario.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         usuario.setActivo(true);
+        usuario.setRol(Rol.USER);
+        return aRespuesta(usuarioRepository.save(usuario));
+    }
+
+    @Transactional
+    public UsuarioResponse cambiarRol(Long usuarioId, Rol nuevoRol, String correoSolicitante) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(UsuarioNoEncontradoException::new);
+
+        // Evita que un admin se quite su propio rol y se deje fuera.
+        if (usuario.getCorreo().equalsIgnoreCase(correoSolicitante) && nuevoRol != Rol.ADMIN) {
+            throw new OperacionNoAutorizadaException();
+        }
+        usuario.setRol(nuevoRol);
         return aRespuesta(usuarioRepository.save(usuario));
     }
 
@@ -85,6 +102,7 @@ public class UsuarioService {
                 .id(u.getId())
                 .clienteId(u.getCliente().getId())
                 .correo(u.getCorreo())
+                .rol(u.getRol())
                 .activo(u.getActivo())
                 .fechaCreacion(u.getFechaCreacion())
                 .fechaActualizacion(u.getFechaActualizacion())

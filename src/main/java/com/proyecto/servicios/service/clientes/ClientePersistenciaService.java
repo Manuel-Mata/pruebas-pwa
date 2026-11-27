@@ -5,6 +5,7 @@ import com.proyecto.servicios.entity.clientes.Cuenta;
 import com.proyecto.servicios.entity.clientes.Domicilio;
 import com.proyecto.servicios.entity.clientes.Usuario;
 import com.proyecto.servicios.enums.EstatusCuenta;
+import com.proyecto.servicios.enums.Rol;
 import com.proyecto.servicios.exception.onboarding.ClienteNoEncontradoException;
 import com.proyecto.servicios.exception.onboarding.ClienteInactivoException;
 import com.proyecto.servicios.exception.onboarding.CorreoDuplicadoException;
@@ -102,6 +103,7 @@ public class ClientePersistenciaService {
         usuario.setCorreo(request.getCorreo());
         usuario.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         usuario.setActivo(true);
+        usuario.setRol(Rol.USER);
         usuarioRepository.save(usuario);
     }
 

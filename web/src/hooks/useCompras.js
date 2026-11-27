@@ -21,9 +21,9 @@ export function useCompras() {
     }
   }, []);
 
-  const obtenerCuentasCliente = useCallback(async (clienteId) => {
+  const obtenerCuentasCliente = useCallback(async () => {
     try {
-      const { data } = await authApi.post('/cuentas/buscar', { clienteId });
+      const { data } = await authApi.get('/cuentas/me');
       return data?.datos || [];
     } catch (err) {
       throw new Error(extraerMensajeError(err, 'No se pudieron obtener tus cuentas.'));

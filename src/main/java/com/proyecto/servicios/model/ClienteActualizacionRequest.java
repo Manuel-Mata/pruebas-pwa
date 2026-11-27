@@ -3,6 +3,7 @@ package com.proyecto.servicios.model;
 import com.proyecto.servicios.enums.EstadoCivil;
 import com.proyecto.servicios.enums.Nacionalidad;
 import com.proyecto.servicios.enums.Sexo;
+import com.proyecto.servicios.util.MaximoPalabras;
 import com.proyecto.servicios.util.Patrones;
 import jakarta.validation.constraints.*;
 import lombok.Getter;
@@ -20,19 +21,23 @@ public class ClienteActualizacionRequest {
     @Positive(message = "El id del cliente debe ser mayor a cero")
     private Long id;
 
-    @Size(max = 50, message = "El nombre debe tener máximo 50 caracteres")
+    @Size(min = 2, max = 255, message = "El nombre debe tener entre 2 y 255 caracteres")
+    @MaximoPalabras(value = 36, message = "El nombre no puede exceder 36 palabras")
     @Pattern(regexp = Patrones.NOMBRE, message = "El nombre contiene caracteres no permitidos")
     private String nombre;
 
-    @Size(max = 50, message = "El segundo nombre debe tener máximo 50 caracteres")
+    @Size(max = 255, message = "El segundo nombre debe tener máximo 255 caracteres")
+    @MaximoPalabras(value = 36, message = "El segundo nombre no puede exceder 36 palabras")
     @Pattern(regexp = Patrones.NOMBRE, message = "El segundo nombre contiene caracteres no permitidos")
     private String segundoNombre;
 
-    @Size(max = 50, message = "El apellido paterno debe tener máximo 50 caracteres")
+    @Size(min = 2, max = 255, message = "El apellido paterno debe tener entre 2 y 255 caracteres")
+    @MaximoPalabras(value = 36, message = "El apellido paterno no puede exceder 36 palabras")
     @Pattern(regexp = Patrones.NOMBRE, message = "El apellido paterno contiene caracteres no permitidos")
     private String apellidoPaterno;
 
-    @Size(max = 50, message = "El apellido materno debe tener máximo 50 caracteres")
+    @Size(min = 2, max = 255, message = "El apellido materno debe tener entre 2 y 255 caracteres")
+    @MaximoPalabras(value = 36, message = "El apellido materno no puede exceder 36 palabras")
     @Pattern(regexp = Patrones.NOMBRE, message = "El apellido materno contiene caracteres no permitidos")
     private String apellidoMaterno;
 

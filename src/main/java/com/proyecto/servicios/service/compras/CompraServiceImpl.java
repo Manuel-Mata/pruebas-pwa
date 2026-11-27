@@ -71,6 +71,8 @@ public class CompraServiceImpl implements CompraService {
     private TransaccionResponse mapear(Transaccion t) {
         return new TransaccionResponse(
                 t.getId(), t.getUpc(), t.getEstado(), t.getMonto(),
-                t.getIdTxGestoPago(), t.getNumAutorizacion(), t.getMensajeTexto(), t.getFechaSolicitud());
+                t.getIdTxGestoPago(), t.getNumAutorizacion(), t.getMensajeTexto(), t.getFechaSolicitud(),
+                t.getProductoNombre(), t.getServicioNombre(), t.getReferenciaPago(),
+                t.getIdServicio(), t.getIdProducto());
     }
 }

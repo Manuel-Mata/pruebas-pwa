@@ -22,4 +22,9 @@ public class TransaccionResponse {
     private String numAutorizacion;
     private String mensaje;
     private LocalDateTime fechaSolicitud;
+    private String productoNombre;
+    private String servicioNombre;
+    private String referenciaPago;
+    private Integer idServicio;
+    private Integer idProducto;
 }
