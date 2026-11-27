@@ -9,6 +9,7 @@ import java.time.OffsetDateTime;
 
 @Getter @Builder
 public class CuentaResponse {
+    private Long id;
     private String numeroCuenta;
     private BigDecimal saldo;
     private EstatusCuenta estatus;

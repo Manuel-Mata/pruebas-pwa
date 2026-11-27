@@ -115,6 +115,7 @@ public class CuentaService {
 
     private CuentaResponse aRespuesta(Cuenta c) {
         return CuentaResponse.builder()
+                .id(c.getId())
                 .numeroCuenta(c.getNumeroCuenta())
                 .saldo(c.getSaldo())
                 .estatus(c.getEstatus())
