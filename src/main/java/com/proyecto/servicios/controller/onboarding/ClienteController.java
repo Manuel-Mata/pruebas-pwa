@@ -1,5 +1,6 @@
 package com.proyecto.servicios.controller.onboarding;
 
+import com.proyecto.servicios.model.CambioPasswordRequest;
 import com.proyecto.servicios.model.ClienteActualizacionRequest;
 import com.proyecto.servicios.model.ClienteBajaRequest;
 import com.proyecto.servicios.model.ClienteBusquedaRequest;
@@ -8,9 +9,9 @@ import com.proyecto.servicios.model.ClienteRegistroRequest;
 import com.proyecto.servicios.model.ClienteRegistroResponse;
 import com.proyecto.servicios.model.ClienteResumenResponse;
 import com.proyecto.servicios.model.GenericResponse;
-import com.proyecto.servicios.model.MiPerfilActualizacionRequest;
 import com.proyecto.servicios.model.PaginaResponse;
 import com.proyecto.servicios.service.clientes.ClienteService;
+import com.proyecto.servicios.service.clientes.UsuarioService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ClienteController {
 
     private final ClienteService clienteService;
+    private final UsuarioService usuarioService;
 
     @PostMapping
     public ResponseEntity<GenericResponse<ClienteRegistroResponse>> registrarCliente(@Valid @RequestBody ClienteRegistroRequest request) {
@@ -42,11 +44,11 @@ public class ClienteController {
         return ResponseEntity.ok(GenericResponse.exito("Perfil obtenido.", clienteService.obtenerMiPerfil(auth.getName())));
     }
 
-    @PatchMapping("/me")
-    public ResponseEntity<GenericResponse<ClienteDetalleResponse>> actualizarMiPerfil(
-            @Valid @RequestBody MiPerfilActualizacionRequest request, Authentication auth) {
-        return ResponseEntity.ok(GenericResponse.exito("Perfil actualizado.",
-                clienteService.actualizarMiPerfil(auth.getName(), request)));
+    @PatchMapping("/me/password")
+    public ResponseEntity<GenericResponse<Void>> cambiarPassword(
+            @Valid @RequestBody CambioPasswordRequest request, Authentication auth) {
+        usuarioService.cambiarPasswordPropia(auth.getName(), request);
+        return ResponseEntity.ok(GenericResponse.exito("Contraseña actualizada."));
     }
 
     @PostMapping("/buscar")

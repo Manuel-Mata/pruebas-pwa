@@ -76,17 +76,18 @@ public class ClienteRegistroRequest {
     private String telefonoAlterno;
 
     // Información Laboral
-    @NotNull(message = "El ingreso mensual es obligatorio")
-    @DecimalMin(value = "0.01", message = "El ingreso mensual debe ser mayor a cero")
-    @Digits(integer = 10, fraction = 2, message = "El ingreso mensual admite hasta 10 enteros y 2 decimales")
-    private BigDecimal ingresoMensual;
+    @NotNull(message = "La ocupación es obligatoria")
+    @Positive(message = "Ocupación inválida")
+    private Long ocupacionId;
 
-    @NotBlank(message = "La ocupación es obligatoria")
-    @Size(max = 50, message = "La ocupación debe tener máximo 50 caracteres")
-    @Pattern(regexp = Patrones.TEXTO_LIBRE, message = "La ocupación contiene caracteres no permitidos")
-    private String ocupacion;
+    @NotNull(message = "El puesto es obligatorio")
+    @Positive(message = "Puesto inválido")
+    private Long puestoId;
 
-    @NotBlank(message = "La empresa es obligatoria")
+    @NotNull(message = "El rango salarial es obligatorio")
+    @Positive(message = "Rango salarial inválido")
+    private Long rangoSalarialId;
+
     @Size(max = 100, message = "La empresa debe tener máximo 100 caracteres")
     @Pattern(regexp = Patrones.TEXTO_LIBRE, message = "La empresa contiene caracteres no permitidos")
     private String empresa;

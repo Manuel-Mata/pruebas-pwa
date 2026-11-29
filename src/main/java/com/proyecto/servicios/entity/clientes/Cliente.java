@@ -8,6 +8,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import com.proyecto.servicios.entity.catalogos.Ocupacion;
+import com.proyecto.servicios.entity.catalogos.Puesto;
+import com.proyecto.servicios.entity.catalogos.RangoSalarial;
 import com.proyecto.servicios.enums.EstadoCivil;
 import com.proyecto.servicios.enums.Nacionalidad;
 import com.proyecto.servicios.enums.Sexo;
@@ -39,9 +42,6 @@ public class Cliente {
 
     @Column(name = "fecha_baja")
     private OffsetDateTime fechaBaja;
-
-    @Column(name = "ingreso_mensual", nullable = false, precision = 12, scale = 2)
-    private BigDecimal ingresoMensual;
 
     @Builder.Default
     @Column(name = "activo", nullable = false)
@@ -86,9 +86,18 @@ public class Cliente {
     @Column(name = "nacionalidad", nullable = false, length = 50)
     private Nacionalidad nacionalidad;
 
-    @Column(name = "ocupacion", nullable = false, length = 50)
-    private String ocupacion;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ocupacion_id", nullable = false)
+    private Ocupacion ocupacion;
 
-    @Column(name = "empresa", nullable = false, length = 100)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "puesto_id", nullable = false)
+    private Puesto puesto;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rango_salarial_id", nullable = false)
+    private RangoSalarial rangoSalarial;
+
+    @Column(name = "empresa", length = 100)
     private String empresa;
 }

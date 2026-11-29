@@ -78,10 +78,14 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
                                  "/actuator/health", "/error").permitAll()
                 .requestMatchers("/usuarios/**").hasRole("ADMIN")
+                .requestMatchers("/clientes/me/**").authenticated()
                 .requestMatchers("/clientes/buscar", "/clientes/baja").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/clientes").hasRole("ADMIN")
+                .requestMatchers("/cuentas/me").authenticated()
+                .requestMatchers(HttpMethod.POST, "/cuentas").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/cuentas/saldo").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/cuentas").hasRole("ADMIN")
                 .requestMatchers("/cuentas/buscar").hasRole("ADMIN")
-                .requestMatchers("/clientes/me", "/cuentas/me").authenticated()
                 .anyRequest().authenticated())
             .addFilterBefore(new JwtAuthFilter(jwtService, usuarioRepository),
                              UsernamePasswordAuthenticationFilter.class);

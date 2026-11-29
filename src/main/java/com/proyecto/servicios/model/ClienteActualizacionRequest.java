@@ -41,10 +41,10 @@ public class ClienteActualizacionRequest {
     @Pattern(regexp = Patrones.NOMBRE, message = "El apellido materno contiene caracteres no permitidos")
     private String apellidoMaterno;
 
-    @Null(message = "La CURP no puede modificarse")
+    @Pattern(regexp = Patrones.CURP, flags = Pattern.Flag.CASE_INSENSITIVE, message = "La CURP no tiene un formato válido")
     private String curp;
 
-    @Null(message = "El RFC no puede modificarse")
+    @Pattern(regexp = Patrones.RFC, flags = Pattern.Flag.CASE_INSENSITIVE, message = "El RFC no tiene un formato válido (12 o 13 caracteres)")
     private String rfc;
 
     @Past(message = "La fecha de nacimiento debe ser en el pasado")
@@ -64,13 +64,14 @@ public class ClienteActualizacionRequest {
     @Size(max = 100, message = "El correo no puede exceder 100 caracteres")
     private String correo;
 
-    @DecimalMin(value = "0.0", inclusive = false, message = "El ingreso mensual debe ser mayor a cero")
-    @Digits(integer = 10, fraction = 2, message = "El ingreso mensual admite hasta 10 enteros y 2 decimales")
-    private BigDecimal ingresoMensual;
+    @Positive(message = "La ocupación debe ser válida")
+    private Long ocupacionId;
 
-    @Size(max = 100, message = "La ocupación debe tener máximo 100 caracteres")
-    @Pattern(regexp = Patrones.TEXTO_LIBRE, message = "La ocupación contiene caracteres no permitidos")
-    private String ocupacion;
+    @Positive(message = "El puesto debe ser válido")
+    private Long puestoId;
+
+    @Positive(message = "El rango salarial debe ser válido")
+    private Long rangoSalarialId;
 
     @Size(max = 100, message = "La empresa debe tener máximo 100 caracteres")
     @Pattern(regexp = Patrones.TEXTO_LIBRE, message = "La empresa contiene caracteres no permitidos")
@@ -96,9 +97,9 @@ public class ClienteActualizacionRequest {
     private String cp;
 
     public boolean tieneCambios() {
-        return Stream.of(nombre, segundoNombre, apellidoPaterno, apellidoMaterno, fechaNacimiento,
-                sexo, nacionalidad, estadoCivil, correo, telefonoMovil, telefonoAlterno,
-                ingresoMensual, ocupacion, empresa, cp, calle, numeroExterior, numeroInterior, colonia)
+        return Stream.of(nombre, segundoNombre, apellidoPaterno, apellidoMaterno, curp, rfc,
+                fechaNacimiento, sexo, nacionalidad, estadoCivil, correo, telefonoMovil, telefonoAlterno,
+                ocupacionId, puestoId, rangoSalarialId, empresa, cp, calle, numeroExterior, numeroInterior, colonia)
                 .anyMatch(Objects::nonNull);
     }
 }

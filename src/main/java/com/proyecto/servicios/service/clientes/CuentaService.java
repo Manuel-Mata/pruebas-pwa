@@ -120,6 +120,13 @@ public class CuentaService {
         return aRespuesta(cuenta);
     }
 
+    @Transactional
+    public CuentaResponse asignarSaldo(String numeroCuenta, BigDecimal saldo) {
+        Cuenta cuenta = obtenerEntidad(numeroCuenta);
+        cuenta.setSaldo(saldo);
+        return aRespuesta(cuentaRepository.save(cuenta));
+    }
+
     private Cuenta obtenerEntidad(String numeroCuenta) {
         return cuentaRepository.findByNumeroCuenta(numeroCuenta)
                 .orElseThrow(CuentaNoEncontradaException::new);

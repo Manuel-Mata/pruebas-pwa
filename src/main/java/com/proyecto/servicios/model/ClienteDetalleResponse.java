@@ -31,9 +31,13 @@ public class ClienteDetalleResponse {
     private String curp;
     private String rfc;
     private String correo;
+    private Long ocupacionId;
     private String ocupacion;
+    private Long puestoId;
+    private String puesto;
+    private Long rangoSalarialId;
+    private String rangoSalarial;
     private String empresa;
-    private BigDecimal ingresoMensual;
     private Boolean activo;
     private OffsetDateTime fechaRegistro;
     private OffsetDateTime fechaBaja;

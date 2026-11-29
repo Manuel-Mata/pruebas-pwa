@@ -10,6 +10,7 @@ import com.proyecto.servicios.exception.onboarding.ContrasenaInvalidaException;
 import com.proyecto.servicios.exception.onboarding.CorreoDuplicadoException;
 import com.proyecto.servicios.exception.onboarding.UsuarioNoEncontradoException;
 import com.proyecto.servicios.exception.onboarding.UsuarioYaExisteException;
+import com.proyecto.servicios.model.CambioPasswordRequest;
 import com.proyecto.servicios.model.PaginaResponse;
 import com.proyecto.servicios.model.UsuarioAgregarRequest;
 import com.proyecto.servicios.model.UsuarioBusquedaRequest;
@@ -28,6 +29,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Set;
 
 @Slf4j
@@ -95,6 +97,20 @@ public class UsuarioService {
         }
         usuario.setRol(nuevoRol);
         return aRespuesta(usuarioRepository.save(usuario));
+    }
+
+    @Transactional
+    public void cambiarPasswordPropia(String correo, CambioPasswordRequest req) {
+        Usuario u = usuarioRepository.findByCorreo(correo.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(UsuarioNoEncontradoException::new);
+        if (!passwordEncoder.matches(req.getPasswordActual(), u.getPasswordHash())) {
+            throw new ContrasenaInvalidaException();
+        }
+        if (!PasswordSeguraValidator.esValida(req.getPasswordNueva())) {
+            throw new ContrasenaInvalidaException();
+        }
+        u.setPasswordHash(passwordEncoder.encode(req.getPasswordNueva()));
+        usuarioRepository.save(u);
     }
 
     private UsuarioResponse aRespuesta(Usuario u) {
