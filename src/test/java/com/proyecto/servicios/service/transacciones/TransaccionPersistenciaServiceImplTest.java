@@ -88,10 +88,12 @@ class TransaccionPersistenciaServiceImplTest {
         when(transaccionRepository.save(any(Transaccion.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Transaccion resultado = service.registrarIntento(CUENTA_ID, 133, 582, "5555555551",
-                new BigDecimal("50.00"), "upc-1", "{\"upc\":\"upc-1\"}", CORREO_AUTENTICADO);
+                new BigDecimal("50.00"), "upc-1", "{\"upc\":\"upc-1\"}", CORREO_AUTENTICADO, "Recarga 50", "TELCEL");
 
         assertEquals(EstadoTransaccion.PENDIENTE, resultado.getEstado());
         assertEquals("upc-1", resultado.getUpc());
+        assertEquals("Recarga 50", resultado.getProductoNombre());
+        assertEquals("TELCEL", resultado.getServicioNombre());
         verify(transaccionRepository).save(any(Transaccion.class));
     }
 
@@ -100,7 +102,7 @@ class TransaccionPersistenciaServiceImplTest {
         when(transaccionRepository.findByUpc("upc-1")).thenReturn(Optional.of(new Transaccion()));
 
         assertThrows(TransaccionDuplicadaException.class, () -> service.registrarIntento(
-                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO));
+                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO, "Recarga 50", "TELCEL"));
 
         verify(cuentaRepository, never()).buscarConLockParaActualizar(anyLong());
     }
@@ -111,7 +113,7 @@ class TransaccionPersistenciaServiceImplTest {
         when(cuentaRepository.buscarConLockParaActualizar(CUENTA_ID)).thenReturn(Optional.empty());
 
         assertThrows(CuentaNoEncontradaException.class, () -> service.registrarIntento(
-                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO));
+                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO, "Recarga 50", "TELCEL"));
     }
 
     @Test
@@ -124,7 +126,7 @@ class TransaccionPersistenciaServiceImplTest {
         when(cuentaRepository.buscarConLockParaActualizar(CUENTA_ID)).thenReturn(Optional.of(cuentaDeOtroCliente));
 
         assertThrows(OperacionNoAutorizadaException.class, () -> service.registrarIntento(
-                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO));
+                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO, "Recarga 50", "TELCEL"));
 
         verify(transaccionRepository, never()).save(any());
     }
@@ -136,7 +138,7 @@ class TransaccionPersistenciaServiceImplTest {
         when(usuarioRepository.findByCorreo(CORREO_AUTENTICADO)).thenReturn(Optional.empty());
 
         assertThrows(OperacionNoAutorizadaException.class, () -> service.registrarIntento(
-                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO));
+                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO, "Recarga 50", "TELCEL"));
     }
 
     @Test
@@ -149,7 +151,7 @@ class TransaccionPersistenciaServiceImplTest {
         when(cuentaRepository.buscarConLockParaActualizar(CUENTA_ID)).thenReturn(Optional.of(cuenta));
 
         assertThrows(CuentaInactivaException.class, () -> service.registrarIntento(
-                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO));
+                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO, "Recarga 50", "TELCEL"));
     }
 
     @Test
@@ -159,7 +161,7 @@ class TransaccionPersistenciaServiceImplTest {
         when(cuentaRepository.buscarConLockParaActualizar(CUENTA_ID)).thenReturn(Optional.of(cuentaActiva(new BigDecimal("10.00"))));
 
         assertThrows(SaldoInsuficienteException.class, () -> service.registrarIntento(
-                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO));
+                CUENTA_ID, 133, 582, "5555555551", new BigDecimal("50.00"), "upc-1", "{}", CORREO_AUTENTICADO, "Recarga 50", "TELCEL"));
     }
 
     @Test

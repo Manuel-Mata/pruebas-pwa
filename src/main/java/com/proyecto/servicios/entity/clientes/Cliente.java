@@ -8,6 +8,9 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import com.proyecto.servicios.entity.catalogos.Ocupacion;
+import com.proyecto.servicios.entity.catalogos.Puesto;
+import com.proyecto.servicios.entity.catalogos.RangoSalarial;
 import com.proyecto.servicios.enums.EstadoCivil;
 import com.proyecto.servicios.enums.Nacionalidad;
 import com.proyecto.servicios.enums.Sexo;
@@ -40,9 +43,6 @@ public class Cliente {
     @Column(name = "fecha_baja")
     private OffsetDateTime fechaBaja;
 
-    @Column(name = "ingreso_mensual", nullable = false, precision = 12, scale = 2)
-    private BigDecimal ingresoMensual;
-
     @Builder.Default
     @Column(name = "activo", nullable = false)
     private Boolean activo = true;
@@ -70,25 +70,34 @@ public class Cliente {
     @Column(name = "correo", nullable = false, length = 100, unique = true)
     private String correo;
 
-    @Column(name = "nombre", nullable = false, length = 50)
+    @Column(name = "nombre", nullable = false, length = 255)
     private String nombre;
 
-    @Column(name = "segundo_nombre", length = 50)
+    @Column(name = "segundo_nombre", length = 255)
     private String segundoNombre;
 
-    @Column(name = "apellido_paterno", nullable = false, length = 50)
+    @Column(name = "apellido_paterno", nullable = false, length = 255)
     private String apellidoPaterno;
 
-    @Column(name = "apellido_materno", nullable = false, length = 50)
+    @Column(name = "apellido_materno", nullable = false, length = 255)
     private String apellidoMaterno;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "nacionalidad", nullable = false, length = 50)
     private Nacionalidad nacionalidad;
 
-    @Column(name = "ocupacion", nullable = false, length = 50)
-    private String ocupacion;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ocupacion_id", nullable = false)
+    private Ocupacion ocupacion;
 
-    @Column(name = "empresa", nullable = false, length = 100)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "puesto_id", nullable = false)
+    private Puesto puesto;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rango_salarial_id", nullable = false)
+    private RangoSalarial rangoSalarial;
+
+    @Column(name = "empresa", length = 100)
     private String empresa;
 }

@@ -44,3 +44,7 @@ bin/
 ### Proyecto ###
 .idea/
 application-local.properties
+node_modules/
+web/dist/
+.env
+Claude outputs/

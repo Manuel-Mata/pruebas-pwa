@@ -3,6 +3,8 @@ package com.proyecto.servicios.controller.onboarding;
 import com.proyecto.servicios.model.GenericResponse;
 import com.proyecto.servicios.model.LoginRequest;
 import com.proyecto.servicios.model.LoginResponse;
+import com.proyecto.servicios.model.OtpRequeridoResponse;
+import com.proyecto.servicios.model.VerificarOtpRequest;
 import com.proyecto.servicios.service.clientes.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,8 +22,15 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/login")
-    public ResponseEntity<GenericResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
-        LoginResponse response = authService.login(request);
-        return ResponseEntity.ok(GenericResponse.exito("Autenticación exitosa.", response));
+    public ResponseEntity<GenericResponse<OtpRequeridoResponse>> login(@Valid @RequestBody LoginRequest request) {
+        OtpRequeridoResponse response = authService.login(request);
+        return ResponseEntity.ok(GenericResponse.exito("Código de verificación enviado a tu correo.", response));
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<GenericResponse<LoginResponse>> verificarOtp(
+            @Valid @RequestBody VerificarOtpRequest request) {
+        LoginResponse response = authService.verificarOtp(request.getCorreo(), request.getCodigo());
+        return ResponseEntity.ok(GenericResponse.exito("Autenticación completada.", response));
     }
 }

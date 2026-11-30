@@ -38,6 +38,7 @@ public class JwtService {
                 .subject(usuario.getCorreo())
                 .claim("uid", usuario.getId())
                 .claim("cid", usuario.getCliente().getId())
+                .claim("rol", usuario.getRol().name())
                 .issuedAt(Date.from(ahora))
                 .expiration(Date.from(ahora.plus(minutosVigencia, ChronoUnit.MINUTES)))
                 .signWith(key)

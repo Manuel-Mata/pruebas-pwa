@@ -2,11 +2,13 @@ package com.proyecto.servicios.service.clientes;
 
 import com.proyecto.servicios.entity.clientes.Cliente;
 import com.proyecto.servicios.entity.clientes.Cuenta;
+import com.proyecto.servicios.entity.clientes.Usuario;
 import com.proyecto.servicios.enums.EstatusCuenta;
 import com.proyecto.servicios.exception.onboarding.ClienteInactivoException;
 import com.proyecto.servicios.exception.onboarding.ClienteNoEncontradoException;
 import com.proyecto.servicios.exception.onboarding.CuentaNoEncontradaException;
 import com.proyecto.servicios.exception.onboarding.ErrorValidacionException;
+import com.proyecto.servicios.exception.onboarding.UsuarioNoEncontradoException;
 import com.proyecto.servicios.model.CuentaBusquedaRequest;
 import com.proyecto.servicios.model.CuentaCreacionRequest;
 import com.proyecto.servicios.model.CuentaEstatusRequest;
@@ -14,6 +16,7 @@ import com.proyecto.servicios.model.CuentaResponse;
 import com.proyecto.servicios.model.SaldoResponse;
 import com.proyecto.servicios.repositorys.clientes.ClienteRepository;
 import com.proyecto.servicios.repositorys.clientes.CuentaRepository;
+import com.proyecto.servicios.repositorys.clientes.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 
 @Slf4j
 @Service
@@ -30,9 +34,17 @@ public class CuentaService {
 
     private final CuentaRepository cuentaRepository;
     private final ClienteRepository clienteRepository;
+    private final UsuarioRepository usuarioRepository;
 
     @Value("${onboarding.cuenta.saldo-inicial:0.00}")
     private BigDecimal saldoInicialPorDefecto;
+
+    @Transactional(readOnly = true)
+    public List<CuentaResponse> misCuentas(String correo) {
+        Usuario u = usuarioRepository.findByCorreo(correo.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(UsuarioNoEncontradoException::new);
+        return buscar(u.getCliente().getId(), null);
+    }
 
     @Transactional(readOnly = true)
     public CuentaResponse obtener(String numeroCuenta) {
@@ -108,6 +120,13 @@ public class CuentaService {
         return aRespuesta(cuenta);
     }
 
+    @Transactional
+    public CuentaResponse asignarSaldo(String numeroCuenta, BigDecimal saldo) {
+        Cuenta cuenta = obtenerEntidad(numeroCuenta);
+        cuenta.setSaldo(saldo);
+        return aRespuesta(cuentaRepository.save(cuenta));
+    }
+
     private Cuenta obtenerEntidad(String numeroCuenta) {
         return cuentaRepository.findByNumeroCuenta(numeroCuenta)
                 .orElseThrow(CuentaNoEncontradaException::new);
@@ -115,6 +134,7 @@ public class CuentaService {
 
     private CuentaResponse aRespuesta(Cuenta c) {
         return CuentaResponse.builder()
+                .id(c.getId())
                 .numeroCuenta(c.getNumeroCuenta())
                 .saldo(c.getSaldo())
                 .estatus(c.getEstatus())

@@ -2,11 +2,15 @@ package com.proyecto.servicios.service.clientes;
 
 import com.proyecto.servicios.entity.clientes.Cliente;
 import com.proyecto.servicios.entity.clientes.Usuario;
+import com.proyecto.servicios.enums.Rol;
+import com.proyecto.servicios.exception.OperacionNoAutorizadaException;
 import com.proyecto.servicios.exception.onboarding.ClienteInactivoException;
 import com.proyecto.servicios.exception.onboarding.ClienteNoEncontradoException;
 import com.proyecto.servicios.exception.onboarding.ContrasenaInvalidaException;
 import com.proyecto.servicios.exception.onboarding.CorreoDuplicadoException;
+import com.proyecto.servicios.exception.onboarding.UsuarioNoEncontradoException;
 import com.proyecto.servicios.exception.onboarding.UsuarioYaExisteException;
+import com.proyecto.servicios.model.CambioPasswordRequest;
 import com.proyecto.servicios.model.PaginaResponse;
 import com.proyecto.servicios.model.UsuarioAgregarRequest;
 import com.proyecto.servicios.model.UsuarioBusquedaRequest;
@@ -25,6 +29,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Set;
 
 @Slf4j
@@ -77,7 +82,35 @@ public class UsuarioService {
         usuario.setCorreo(cliente.getCorreo());
         usuario.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         usuario.setActivo(true);
+        usuario.setRol(Rol.USER);
         return aRespuesta(usuarioRepository.save(usuario));
+    }
+
+    @Transactional
+    public UsuarioResponse cambiarRol(Long usuarioId, Rol nuevoRol, String correoSolicitante) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(UsuarioNoEncontradoException::new);
+
+        // Evita que un admin se quite su propio rol y se deje fuera.
+        if (usuario.getCorreo().equalsIgnoreCase(correoSolicitante) && nuevoRol != Rol.ADMIN) {
+            throw new OperacionNoAutorizadaException();
+        }
+        usuario.setRol(nuevoRol);
+        return aRespuesta(usuarioRepository.save(usuario));
+    }
+
+    @Transactional
+    public void cambiarPasswordPropia(String correo, CambioPasswordRequest req) {
+        Usuario u = usuarioRepository.findByCorreo(correo.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(UsuarioNoEncontradoException::new);
+        if (!passwordEncoder.matches(req.getPasswordActual(), u.getPasswordHash())) {
+            throw new ContrasenaInvalidaException();
+        }
+        if (!PasswordSeguraValidator.esValida(req.getPasswordNueva())) {
+            throw new ContrasenaInvalidaException();
+        }
+        u.setPasswordHash(passwordEncoder.encode(req.getPasswordNueva()));
+        usuarioRepository.save(u);
     }
 
     private UsuarioResponse aRespuesta(Usuario u) {
@@ -85,6 +118,7 @@ public class UsuarioService {
                 .id(u.getId())
                 .clienteId(u.getCliente().getId())
                 .correo(u.getCorreo())
+                .rol(u.getRol())
                 .activo(u.getActivo())
                 .fechaCreacion(u.getFechaCreacion())
                 .fechaActualizacion(u.getFechaActualizacion())

@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+
 import java.time.LocalDateTime;
 
 @Slf4j
@@ -36,8 +37,8 @@ public class TransaccionPersistenciaServiceImpl implements TransaccionPersistenc
     @Override
     @Transactional
     public Transaccion registrarIntento(Long cuentaId, Integer idServicio, Integer idProducto,
-                                         String referenciaPago, BigDecimal monto, String upc, String payloadOriginal,
-                                         String correoAutenticado) {
+            String referenciaPago, BigDecimal monto, String upc, String payloadOriginal,
+            String correoAutenticado, String productoNombre, String servicioNombre) {
 
         if (transaccionRepository.findByUpc(upc).isPresent()) {
             throw new TransaccionDuplicadaException(upc);
@@ -71,6 +72,8 @@ public class TransaccionPersistenciaServiceImpl implements TransaccionPersistenc
                 .referenciaPago(referenciaPago)
                 .monto(monto)
                 .payloadOriginal(payloadOriginal)
+                .productoNombre(productoNombre)
+                .servicioNombre(servicioNombre)
                 .estado(EstadoTransaccion.PENDIENTE)
                 .build();
 
@@ -175,7 +178,8 @@ public class TransaccionPersistenciaServiceImpl implements TransaccionPersistenc
 
         transaccion.setIntentosConfirmacion(transaccion.getIntentosConfirmacion() + 1);
 
-        log.warn("Reconciliación: confirmTx.do no respondió de forma concluyente para la transacción {} (upc={}), intento #{}",
+        log.warn(
+                "Reconciliación: confirmTx.do no respondió de forma concluyente para la transacción {} (upc={}), intento #{}",
                 transaccionId, transaccion.getUpc(), transaccion.getIntentosConfirmacion());
 
         return transaccionRepository.save(transaccion);

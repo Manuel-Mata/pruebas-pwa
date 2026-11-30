@@ -6,6 +6,7 @@ import com.proyecto.servicios.exception.onboarding.CredencialesInvalidasExceptio
 import com.proyecto.servicios.exception.onboarding.UsuarioInactivoException;
 import com.proyecto.servicios.model.LoginRequest;
 import com.proyecto.servicios.model.LoginResponse;
+import com.proyecto.servicios.model.OtpRequeridoResponse;
 import com.proyecto.servicios.repositorys.clientes.UsuarioRepository;
 import com.proyecto.servicios.security.JwtService;
 import jakarta.annotation.PostConstruct;
@@ -25,6 +26,8 @@ public class AuthService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final OtpService otpService;
+    private final EmailService emailService;
     
     @Value("${auth.max-intentos:3}")
     private int maxIntentos;
@@ -36,7 +39,7 @@ public class AuthService {
         hashFicticio = passwordEncoder.encode("ContrasenaFicticia#1");
     }
 
-    public LoginResponse login(LoginRequest request) {
+    public OtpRequeridoResponse login(LoginRequest request) {
         log.info("Inicio de autenticación");
         String correo = request.getCorreo().trim().toLowerCase(Locale.ROOT);
         Usuario usuario = usuarioRepository.findByCorreo(correo).orElse(null);
@@ -75,13 +78,42 @@ public class AuthService {
             }
         }
 
+        // Generar y enviar OTP
+        String codigo = otpService.generarYGuardar(usuario.getId());
+        emailService.enviarOtp(usuario.getCorreo(), codigo);
+
+        OtpRequeridoResponse respuesta = new OtpRequeridoResponse();
+        respuesta.setCodigo(200);
+        respuesta.setMensaje("Código de verificación enviado a tu correo.");
+        respuesta.setRequiere2fa(true);
+        log.info("OTP enviado. usuarioId={}", usuario.getId());
+        return respuesta;
+    }
+
+    public LoginResponse verificarOtp(String correo, String codigoIngresado) {
+        correo = correo.trim().toLowerCase(Locale.ROOT);
+        Usuario usuario = usuarioRepository.findByCorreo(correo)
+                .orElseThrow(CredencialesInvalidasException::new);
+
+        if (!Boolean.TRUE.equals(usuario.getActivo())) {
+            throw new UsuarioInactivoException();
+        }
+
+        // Valida el OTP (lanza excepción si falla)
+        otpService.validar(usuario.getId(), codigoIngresado);
+
+        // Fase 4: generar el token UNA vez y registrarlo como el único activo
+        String token = jwtService.generar(usuario);
+        usuarioRepository.actualizarTokenActivo(usuario.getId(), token);
+
+        // Devuelve el JWT
         LoginResponse respuesta = new LoginResponse();
         respuesta.setCodigo(200);
         respuesta.setMensaje("Autenticación exitosa.");
-        respuesta.setToken(jwtService.generar(usuario));
+        respuesta.setToken(token);
         respuesta.setTipo("Bearer");
         respuesta.setExpiraEnSegundos(jwtService.segundosDeVigencia());
-        log.info("Fin de autenticación. usuarioId={}", usuario.getId());
+        log.info("Login completado con 2FA. usuarioId={}", usuario.getId());
         return respuesta;
     }
 }

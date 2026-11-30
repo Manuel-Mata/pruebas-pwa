@@ -103,6 +103,20 @@ public class CatalogoServiceImpl implements CatalogoService {
         return catalogoMapper.toResponses(productos);
     }
 
+    @Override
+    public ProductoCatalogoResponse obtenerProductoPorId(Integer idProducto) {
+        CatalogoSnapshot snapshot = snapshotRepository.findFirstByOrderByFechaSincronizacionDesc()
+                .orElseThrow(() -> new CatalogoNoEncontradoException(
+                        "Aún no se ha sincronizado el catálogo. Ejecuta primero POST /catalogos/sincronizar."));
+
+        return snapshot.getProductos().stream()
+                .filter(p -> Objects.equals(p.getIdProducto(), idProducto))
+                .findFirst()
+                .map(catalogoMapper::toResponse)
+                .orElseThrow(() -> new CatalogoNoEncontradoException(
+                        "El producto idProducto=" + idProducto + " no existe en el catálogo sincronizado."));
+    }
+
     private void verificarLimiteDiario() {
         Instant inicioDelDia = Instant.now().truncatedTo(ChronoUnit.DAYS);
         long sincronizacionesHoy = snapshotRepository.countByFechaSincronizacionBetween(inicioDelDia, Instant.now());

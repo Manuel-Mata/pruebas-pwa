@@ -88,6 +88,8 @@ class TransaccionServiceImplTest {
         ProductoCatalogo producto = new ProductoCatalogo();
         producto.setIdServicio(133);
         producto.setIdProducto(582);
+        producto.setServicio("TELCEL");
+        producto.setProducto("Recarga 50");
         producto.setTipoFront(tipoFront);
         producto.setPrecio(new BigDecimal("50.00"));
 
@@ -108,14 +110,14 @@ class TransaccionServiceImplTest {
 
         assertThrows(CatalogoNoEncontradoException.class, () -> service.procesar(request(), CORREO_AUTENTICADO));
 
-        verify(persistenciaService, never()).registrarIntento(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(persistenciaService, never()).registrarIntento(any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void procesarArmaPayloadConTelefonoCuandoTipoFrontEsUno() {
         mockearCatalogoConProducto(1);
         when(encryptionService.encriptar(anyString())).thenReturn("signed-payload");
-        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(transaccionPendiente());
 
         MensajeDto mensaje = new MensajeDto();
@@ -138,7 +140,7 @@ class TransaccionServiceImplTest {
     void procesarArmaPayloadConReferenciaYMontoPagoCuandoTipoFrontNoEsUno() {
         mockearCatalogoConProducto(2);
         when(encryptionService.encriptar(anyString())).thenReturn("signed-payload");
-        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(transaccionPendiente());
 
         MensajeDto mensaje = new MensajeDto();
@@ -163,7 +165,7 @@ class TransaccionServiceImplTest {
     void procesarConfirmaExitosaCuandoGestoPagoResponde01() {
         mockearCatalogoConProducto(1);
         when(encryptionService.encriptar(anyString())).thenReturn("signed-payload");
-        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(transaccionPendiente());
 
         MensajeDto mensaje = new MensajeDto();
@@ -174,12 +176,15 @@ class TransaccionServiceImplTest {
         when(transaccionClient.enviarTransaccion(anyString(), anyString(), anyString())).thenReturn(respuesta);
         when(authorizationHeaderProvider.obtenerHeader(ID_DISTRIBUIDOR, CODIGO_DISPOSITIVO)).thenReturn("Bearer token");
 
-        Transaccion exitosa = Transaccion.builder().id(1L).upc("upc-1").estado(EstadoTransaccion.EXITOSA).build();
+        Transaccion exitosa = Transaccion.builder().id(1L).upc("upc-1").estado(EstadoTransaccion.EXITOSA)
+                .productoNombre("Recarga 50").servicioNombre("TELCEL").build();
         when(persistenciaService.confirmarExitosa(1L, respuesta)).thenReturn(exitosa);
 
         TransaccionResponse resultado = service.procesar(request(), CORREO_AUTENTICADO);
 
         assertEquals(EstadoTransaccion.EXITOSA, resultado.getEstado());
+        assertEquals("Recarga 50", resultado.getProductoNombre());
+        assertEquals("TELCEL", resultado.getServicioNombre());
         verify(persistenciaService, never()).marcarFallida(any(), any(), any());
     }
 
@@ -187,7 +192,7 @@ class TransaccionServiceImplTest {
     void procesarMarcaFallidaCuandoGestoPagoNoResponde01() {
         mockearCatalogoConProducto(1);
         when(encryptionService.encriptar(anyString())).thenReturn("signed-payload");
-        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(transaccionPendiente());
 
         MensajeDto mensaje = new MensajeDto();
@@ -212,7 +217,7 @@ class TransaccionServiceImplTest {
     void procesarMarcaEnReconciliacionYLanzaTimeoutSiHayRetryableException() {
         mockearCatalogoConProducto(1);
         when(encryptionService.encriptar(anyString())).thenReturn("signed-payload");
-        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(transaccionPendiente());
         when(authorizationHeaderProvider.obtenerHeader(ID_DISTRIBUIDOR, CODIGO_DISPOSITIVO)).thenReturn("Bearer token");
         when(transaccionClient.enviarTransaccion(anyString(), anyString(), anyString()))
@@ -227,7 +232,7 @@ class TransaccionServiceImplTest {
     void procesarMarcaFallidaYLanzaComunicacionSiHayFeignException() {
         mockearCatalogoConProducto(1);
         when(encryptionService.encriptar(anyString())).thenReturn("signed-payload");
-        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(persistenciaService.registrarIntento(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(transaccionPendiente());
         when(authorizationHeaderProvider.obtenerHeader(ID_DISTRIBUIDOR, CODIGO_DISPOSITIVO)).thenReturn("Bearer token");
         when(transaccionClient.enviarTransaccion(anyString(), anyString(), anyString()))

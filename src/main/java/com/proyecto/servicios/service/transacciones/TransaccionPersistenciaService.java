@@ -21,24 +21,39 @@ public interface TransaccionPersistenciaService {
      * condiciones de carrera.
      */
     Transaccion registrarIntento(Long cuentaId, Integer idServicio, Integer idProducto,
-                                  String referenciaPago, BigDecimal monto, String upc, String payloadOriginal,
-                                  String correoAutenticado);
+            String referenciaPago, BigDecimal monto, String upc, String payloadOriginal,
+            String correoAutenticado, String productoNombre, String servicioNombre);
 
-    /** Marca la transacción como exitosa con los datos de la respuesta y debita el saldo de la cuenta. */
+    /**
+     * Marca la transacción como exitosa con los datos de la respuesta y debita el
+     * saldo de la cuenta.
+     */
     Transaccion confirmarExitosa(Long transaccionId, SendTxResponse respuesta);
 
     /** Marca la transacción como fallida; no se toca el saldo de la cuenta. */
     Transaccion marcarFallida(Long transaccionId, SendTxResponse respuesta, String mensajeFallback);
 
-    /** Marca la transacción como pendiente de reconciliación (confirmTx.do) tras un timeout. */
+    /**
+     * Marca la transacción como pendiente de reconciliación (confirmTx.do) tras un
+     * timeout.
+     */
     Transaccion marcarEnReconciliacion(Long transaccionId);
 
-    /** confirmTx.do confirmó que la transacción sí se aplicó: se marca exitosa y se debita el saldo. */
+    /**
+     * confirmTx.do confirmó que la transacción sí se aplicó: se marca exitosa y se
+     * debita el saldo.
+     */
     Transaccion confirmarExitosaPorReconciliacion(Long transaccionId, ConfirmTxResponse respuesta);
 
-    /** confirmTx.do confirmó que la transacción NO se aplicó: se marca fallida, no se toca el saldo. */
+    /**
+     * confirmTx.do confirmó que la transacción NO se aplicó: se marca fallida, no
+     * se toca el saldo.
+     */
     Transaccion marcarFallidaPorReconciliacion(Long transaccionId, ConfirmTxResponse respuesta);
 
-    /** confirmTx.do tampoco respondió de forma concluyente: se deja en reconciliación para el siguiente intento. */
+    /**
+     * confirmTx.do tampoco respondió de forma concluyente: se deja en
+     * reconciliación para el siguiente intento.
+     */
     Transaccion registrarIntentoReconciliacionFallido(Long transaccionId);
 }

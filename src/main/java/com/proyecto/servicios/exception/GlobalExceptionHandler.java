@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.proyecto.servicios.exception.onboarding.CorreoDuplicadoException;
 import com.proyecto.servicios.exception.onboarding.CurpDuplicadaException;
 import com.proyecto.servicios.exception.onboarding.OnboardingException;
+import com.proyecto.servicios.exception.onboarding.OtpInvalidoException;
+import com.proyecto.servicios.exception.onboarding.OtpMaxIntentosException;
 import com.proyecto.servicios.exception.onboarding.RfcDuplicadoException;
 import com.proyecto.servicios.model.GenericResponse;
 import jakarta.validation.ConstraintViolation;
@@ -58,7 +60,7 @@ public class GlobalExceptionHandler {
         for (FieldError e : ex.getBindingResult().getFieldErrors()) {
             errores.merge(e.getField(), e.getDefaultMessage(), (a, b) -> a + "; " + b);
         }
-        String mensaje = "Datos no válidos: " + errores;
+        String mensaje = "Por favor revisa los campos marcados e inténtalo nuevamente.";
         GenericResponse<Map<String, String>> response = GenericResponse.error(HttpStatus.BAD_REQUEST.value(), mensaje, errores);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
@@ -67,10 +69,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<GenericResponse<Void>> handleConstraintViolation(ConstraintViolationException ex) {
         log.warn("Violación de restricción: {}", ex.getMessage());
         String detalle = ex.getConstraintViolations().stream()
-                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                .map(ConstraintViolation::getMessage)
                 .sorted()
-                .collect(Collectors.joining(" | "));
-        String mensaje = detalle.isBlank() ? "Los parámetros enviados no cumplen las validaciones requeridas." : detalle;
+                .collect(Collectors.joining(" "));
+        String mensaje = detalle.isBlank() ? "Algunos datos no cumplen con los requisitos solicitados." : detalle;
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), mensaje));
     }
@@ -79,15 +81,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<GenericResponse<Void>> handleValidacionMetodo(HandlerMethodValidationException ex) {
         log.warn("HandlerMethodValidationException capturada");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), "Los datos de la petición no cumplen con las reglas requeridas."));
+                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), "Por favor revisa la información ingresada e inténtalo de nuevo."));
     }
 
     @ExceptionHandler(PropertyReferenceException.class)
     public ResponseEntity<GenericResponse<Void>> handleOrdenInvalido(PropertyReferenceException ex) {
         log.warn("PropertyReferenceException: campo de orden no válido: {}", ex.getPropertyName());
-        String mensaje = "El campo de ordenamiento '" + ex.getPropertyName() + "' no es válido.";
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), mensaje));
+                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), "La opción de ordenamiento seleccionada no es válida."));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -95,11 +96,9 @@ public class GlobalExceptionHandler {
         Throwable cause = ex.getCause();
 
         if (cause instanceof UnrecognizedPropertyException upe) {
-            String campo = upe.getPropertyName();
-            log.warn("Propiedad no permitida o desconocida en JSON: {}", campo);
-            String mensaje = "El campo '" + campo + "' no está permitido en esta petición o es controlado por el servidor.";
+            log.warn("Propiedad no permitida o desconocida en JSON: {}", upe.getPropertyName());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), mensaje));
+                    .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), "Algunos datos enviados no fueron reconocidos."));
         }
 
         if (cause instanceof MismatchedInputException mie) {
@@ -107,30 +106,24 @@ public class GlobalExceptionHandler {
                     .map(r -> r.getFieldName())
                     .filter(Objects::nonNull)
                     .collect(Collectors.joining("."));
-            Class<?> targetType = mie.getTargetType();
-            String detalle = "El campo '" + (campo.isBlank() ? "solicitud" : campo) + "' tiene un tipo de dato incorrecto.";
-            if (targetType != null && targetType.isEnum()) {
-                detalle += " Valores permitidos: " + Arrays.toString(targetType.getEnumConstants());
-            } else if (campo.toLowerCase(Locale.ROOT).contains("fecha")) {
-                detalle += " Formato esperado: yyyy-MM-dd.";
-            }
-            log.warn("MismatchedInputException: {}", detalle);
+            log.warn("MismatchedInputException en campo={}: {}", campo, mie.getMessage());
+            String detalle = campo.toLowerCase(Locale.ROOT).contains("fecha")
+                    ? "La fecha ingresada no tiene un formato válido."
+                    : "Uno de los campos ingresados no tiene el formato esperado.";
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), detalle));
         }
 
         log.warn("Cuerpo JSON ilegible: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), "El cuerpo de la petición no tiene un formato JSON válido."));
+                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), "No pudimos procesar la información enviada. Verifica tus datos e inténtalo de nuevo."));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<GenericResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         log.warn("MethodArgumentTypeMismatchException: {}", ex.getMessage());
-        String tipoEsperado = ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "válido";
-        String mensaje = "El valor '" + ex.getValue() + "' no es válido para el parámetro '" + ex.getName() + "'. Se esperaba tipo: " + tipoEsperado + ".";
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), mensaje));
+                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), "Uno de los datos enviados no tiene un formato válido."));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -157,47 +150,45 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<GenericResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
         log.warn("Método HTTP no soportado: {}", ex.getMethod());
-        String mensaje = "El método HTTP " + ex.getMethod() + " no está permitido para este recurso. Métodos soportados: " + Arrays.toString(ex.getSupportedMethods());
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-                .body(GenericResponse.error(HttpStatus.METHOD_NOT_ALLOWED.value(), mensaje));
+                .body(GenericResponse.error(HttpStatus.METHOD_NOT_ALLOWED.value(), "Esta acción no está disponible."));
     }
 
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
     public ResponseEntity<GenericResponse<Void>> handleNoEncontrado(Exception ex) {
         log.warn("Recurso no encontrado: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(GenericResponse.error(HttpStatus.NOT_FOUND.value(), "El recurso o endpoint solicitado no existe."));
+                .body(GenericResponse.error(HttpStatus.NOT_FOUND.value(), "La opción solicitada no se encuentra disponible."));
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<GenericResponse<Void>> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException ex) {
         log.warn("Media type no soportado: {}", ex.getContentType());
         return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
-                .body(GenericResponse.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Tipo de contenido no soportado. Se requiere Content-Type: application/json."));
+                .body(GenericResponse.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Formato de solicitud no compatible."));
     }
 
     @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
     public ResponseEntity<GenericResponse<Void>> handleMediaTypeNotAcceptable(HttpMediaTypeNotAcceptableException ex) {
         log.warn("Media type no aceptable");
         return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE)
-                .body(GenericResponse.error(HttpStatus.NOT_ACCEPTABLE.value(), "El formato de respuesta solicitado no es soportado por el servidor."));
+                .body(GenericResponse.error(HttpStatus.NOT_ACCEPTABLE.value(), "Formato de respuesta no compatible."));
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<GenericResponse<Void>> handleMissingParam(MissingServletRequestParameterException ex) {
         log.warn("Parámetro requerido ausente: {}", ex.getParameterName());
-        String mensaje = "El parámetro obligatorio '" + ex.getParameterName() + "' de tipo " + ex.getParameterType() + " no fue proporcionado.";
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), mensaje));
+                .body(GenericResponse.error(HttpStatus.BAD_REQUEST.value(), "Falta información requerida para completar la solicitud."));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<GenericResponse<Void>> handleGenerico(Exception ex) {
         String errorId = UUID.randomUUID().toString();
         log.error("Error interno del servidor no controlado [ID={}]: {}", errorId, ex.getMessage(), ex);
-        String mensaje = "Ha ocurrido un error inesperado en el servidor. Código de seguimiento: " + errorId;
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(GenericResponse.error(HttpStatus.INTERNAL_SERVER_ERROR.value(), mensaje));
+                .body(GenericResponse.error(HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                        "Ocurrió un inconveniente temporal al procesar tu solicitud. Por favor intenta nuevamente en unos momentos."));
     }
 
     private String extraerRestriccion(DataIntegrityViolationException ex) {
@@ -223,5 +214,17 @@ public class GlobalExceptionHandler {
                 ex.getClass().getSimpleName(), ex.getMessage());
         return ResponseEntity.status(ex.getStatus())
                 .body(GenericResponse.error(ex.getStatus().value(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(OtpInvalidoException.class)
+    public ResponseEntity<GenericResponse<Void>> handleOtpInvalido(OtpInvalidoException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(GenericResponse.error(HttpStatus.UNAUTHORIZED.value(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(OtpMaxIntentosException.class)
+    public ResponseEntity<GenericResponse<Void>> handleOtpMaxIntentos(OtpMaxIntentosException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(GenericResponse.error(HttpStatus.UNAUTHORIZED.value(), ex.getMessage()));
     }
 }

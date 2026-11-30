@@ -1,16 +1,26 @@
 package com.proyecto.servicios.service.clientes;
 
+import com.proyecto.servicios.entity.catalogos.Ocupacion;
+import com.proyecto.servicios.entity.catalogos.Puesto;
+import com.proyecto.servicios.entity.catalogos.RangoSalarial;
 import com.proyecto.servicios.entity.clientes.Cliente;
 import com.proyecto.servicios.entity.clientes.Cuenta;
 import com.proyecto.servicios.entity.clientes.Domicilio;
 import com.proyecto.servicios.entity.clientes.Usuario;
 import com.proyecto.servicios.enums.EstatusCuenta;
+import com.proyecto.servicios.enums.Rol;
 import com.proyecto.servicios.exception.onboarding.ClienteNoEncontradoException;
 import com.proyecto.servicios.exception.onboarding.ClienteInactivoException;
 import com.proyecto.servicios.exception.onboarding.CorreoDuplicadoException;
+import com.proyecto.servicios.exception.onboarding.CurpDuplicadaException;
+import com.proyecto.servicios.exception.onboarding.ErrorValidacionException;
+import com.proyecto.servicios.exception.onboarding.RfcDuplicadoException;
 import com.proyecto.servicios.model.ClienteActualizacionRequest;
 import com.proyecto.servicios.model.ClienteRegistroRequest;
 import com.proyecto.servicios.model.ClienteRegistroResponse;
+import com.proyecto.servicios.repositorys.catalogos.OcupacionRepository;
+import com.proyecto.servicios.repositorys.catalogos.PuestoRepository;
+import com.proyecto.servicios.repositorys.catalogos.RangoSalarialRepository;
 import com.proyecto.servicios.repositorys.clientes.ClienteRepository;
 import com.proyecto.servicios.repositorys.clientes.CuentaRepository;
 import com.proyecto.servicios.repositorys.clientes.DomicilioRepository;
@@ -32,6 +42,9 @@ public class ClientePersistenciaService {
     private final DomicilioRepository domicilioRepository;
     private final UsuarioRepository usuarioRepository;
     private final CuentaRepository cuentaRepository;
+    private final OcupacionRepository ocupacionRepository;
+    private final PuestoRepository puestoRepository;
+    private final RangoSalarialRepository rangoSalarialRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${onboarding.cuenta.saldo-inicial:0.00}")
@@ -75,11 +88,27 @@ public class ClientePersistenciaService {
         cliente.setEstadoCivil(request.getEstadoCivil());
         cliente.setTelefonoMovil(request.getTelefonoMovil());
         cliente.setTelefonoAlterno(request.getTelefonoAlterno());
-        cliente.setIngresoMensual(request.getIngresoMensual());
-        cliente.setOcupacion(request.getOcupacion());
+        cliente.setOcupacion(buscarOcupacion(request.getOcupacionId()));
+        cliente.setPuesto(buscarPuesto(request.getPuestoId()));
+        cliente.setRangoSalarial(buscarRangoSalarial(request.getRangoSalarialId()));
         cliente.setEmpresa(request.getEmpresa());
         cliente.setActivo(true);
         return clienteRepository.save(cliente);
+    }
+
+    private Ocupacion buscarOcupacion(Long id) {
+        return ocupacionRepository.findById(id)
+                .orElseThrow(() -> new ErrorValidacionException("Ocupación no válida."));
+    }
+
+    private Puesto buscarPuesto(Long id) {
+        return puestoRepository.findById(id)
+                .orElseThrow(() -> new ErrorValidacionException("Puesto no válido."));
+    }
+
+    private RangoSalarial buscarRangoSalarial(Long id) {
+        return rangoSalarialRepository.findById(id)
+                .orElseThrow(() -> new ErrorValidacionException("Rango salarial no válido."));
     }
 
     private void guardarDomicilio(ClienteRegistroRequest request, Cliente cliente) {
@@ -102,6 +131,7 @@ public class ClientePersistenciaService {
         usuario.setCorreo(request.getCorreo());
         usuario.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         usuario.setActivo(true);
+        usuario.setRol(Rol.USER);
         usuarioRepository.save(usuario);
     }
 
@@ -131,6 +161,20 @@ public class ClientePersistenciaService {
             usuarioRepository.save(usuario);
         }
 
+        if (r.getCurp() != null && !r.getCurp().equals(cliente.getCurp())) {
+            if (clienteRepository.existsByCurp(r.getCurp())) {
+                throw new CurpDuplicadaException();
+            }
+            cliente.setCurp(r.getCurp());
+        }
+
+        if (r.getRfc() != null && !r.getRfc().equals(cliente.getRfc())) {
+            if (clienteRepository.existsByRfc(r.getRfc())) {
+                throw new RfcDuplicadoException();
+            }
+            cliente.setRfc(r.getRfc());
+        }
+
         aplicar(r.getNombre(), cliente::setNombre);
         aplicar(r.getSegundoNombre(), cliente::setSegundoNombre);
         aplicar(r.getApellidoPaterno(), cliente::setApellidoPaterno);
@@ -141,8 +185,9 @@ public class ClientePersistenciaService {
         aplicar(r.getEstadoCivil(), cliente::setEstadoCivil);
         aplicar(r.getTelefonoMovil(), cliente::setTelefonoMovil);
         aplicar(r.getTelefonoAlterno(), cliente::setTelefonoAlterno);
-        aplicar(r.getIngresoMensual(), cliente::setIngresoMensual);
-        aplicar(r.getOcupacion(), cliente::setOcupacion);
+        if (r.getOcupacionId() != null) cliente.setOcupacion(buscarOcupacion(r.getOcupacionId()));
+        if (r.getPuestoId() != null) cliente.setPuesto(buscarPuesto(r.getPuestoId()));
+        if (r.getRangoSalarialId() != null) cliente.setRangoSalarial(buscarRangoSalarial(r.getRangoSalarialId()));
         aplicar(r.getEmpresa(), cliente::setEmpresa);
 
         clienteRepository.save(cliente);

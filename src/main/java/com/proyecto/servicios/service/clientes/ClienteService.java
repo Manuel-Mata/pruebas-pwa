@@ -40,7 +40,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.OffsetDateTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
@@ -102,6 +101,9 @@ public class ClienteService {
             throw new ErrorValidacionException("El código postal no existe en el catálogo.");
         }
         String buscada = TextoUtil.normalizar(colonia);
+        if (respuesta.getColonias() == null || respuesta.getColonias().isEmpty()) {
+            throw new ErrorValidacionException("El código postal no tiene colonias registradas.");
+        }
         String oficial = respuesta.getColonias().stream()
                 .filter(c -> TextoUtil.normalizar(c).equals(buscada))
                 .findFirst()
@@ -112,21 +114,35 @@ public class ClienteService {
     private boolean esVacio(String s) { return s == null || s.isBlank(); }
 
     @Transactional(readOnly = true)
+    public ClienteDetalleResponse obtenerMiPerfil(String correo) {
+        Usuario u = usuarioRepository.findByCorreo(correo.trim().toLowerCase(Locale.ROOT))
+                .orElseThrow(UsuarioNoEncontradoException::new);
+        return obtenerPorId(u.getCliente().getId());
+    }
+
+    @Transactional(readOnly = true)
     public ClienteDetalleResponse obtenerPorId(Long id) {
+        return construirDetalle(id);
+    }
+
+    private ClienteDetalleResponse construirDetalle(Long id) {
         Cliente cliente = clienteRepository.findById(id)
                 .orElseThrow(ClienteNoEncontradoException::new);
-        
+
         Domicilio domicilio = domicilioRepository.findByClienteId(id).orElse(null);
         List<Cuenta> cuentas = cuentaRepository.findByClienteId(id);
 
         return mapearADetalle(cliente, domicilio, cuentas);
     }
 
+    @Transactional
     public ClienteDetalleResponse actualizar(Long id, ClienteActualizacionRequest r) {
         if (!r.tieneCambios()) {
             throw new ErrorValidacionException("Debe enviar al menos un campo para actualizar.");
         }
-        if (r.getCorreo() != null) r.setCorreo(r.getCorreo().trim().toLowerCase());
+        if (r.getCorreo() != null) r.setCorreo(r.getCorreo().trim().toLowerCase(Locale.ROOT));
+        if (r.getCurp() != null) r.setCurp(r.getCurp().trim().toUpperCase(Locale.ROOT));
+        if (r.getRfc() != null) r.setRfc(r.getRfc().trim().toUpperCase(Locale.ROOT));
         if (r.getFechaNacimiento() != null) validarMayoriaDeEdad(r.getFechaNacimiento());
 
         ResultadoPostal resultadoPostal = null;
@@ -139,9 +155,10 @@ public class ClienteService {
         }
 
         persistenciaService.aplicarActualizacion(id, r, resultadoPostal);
-        return obtenerPorId(id);
+        return construirDetalle(id);
     }
 
+    @Transactional
     public ClienteDetalleResponse actualizar(ClienteActualizacionRequest r) {
         return actualizar(r.getId(), r);
     }
@@ -274,9 +291,13 @@ public class ClienteService {
                 .curp(cliente.getCurp())
                 .rfc(cliente.getRfc())
                 .correo(cliente.getCorreo())
-                .ocupacion(cliente.getOcupacion())
+                .ocupacionId(cliente.getOcupacion().getId())
+                .ocupacion(cliente.getOcupacion().getNombre())
+                .puestoId(cliente.getPuesto().getId())
+                .puesto(cliente.getPuesto().getNombre())
+                .rangoSalarialId(cliente.getRangoSalarial().getId())
+                .rangoSalarial(cliente.getRangoSalarial().getEtiqueta())
                 .empresa(cliente.getEmpresa())
-                .ingresoMensual(cliente.getIngresoMensual())
                 .activo(cliente.getActivo())
                 .fechaRegistro(cliente.getFechaRegistro())
                 .fechaBaja(cliente.getFechaBaja())
