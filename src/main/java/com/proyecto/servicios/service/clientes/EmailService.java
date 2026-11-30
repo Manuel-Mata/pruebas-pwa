@@ -1,17 +1,17 @@
 package com.proyecto.servicios.service.clientes;
 
+import com.proyecto.servicios.client.BrevoClient;
 import com.proyecto.servicios.exception.catalogos.ServicioNoDisponibleException;
+import com.proyecto.servicios.model.externo.BrevoEmailRequest;
 import freemarker.template.Configuration;
 import freemarker.template.Template;
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.ui.freemarker.FreeMarkerTemplateUtils;
 
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -19,30 +19,23 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class EmailService {
 
-    private final JavaMailSender mailSender;
+    private final BrevoClient brevoClient;
     private final Configuration freemarkerConfig;
-
-    @Value("${otp.remitente}")
-    private String remitente;
 
     @Value("${otp.expiracion-minutos}")
     private int expiracionMinutos;
 
-    @Value("${spring.mail.host:}")
-    private String mailHost;
+    @Value("${brevo.api-key:}")
+    private String brevoApiKey;
 
-    @Value("${spring.mail.username:}")
-    private String mailUsername;
-
-    @Value("${spring.mail.password:}")
-    private String mailPassword;
+    @Value("${brevo.remitente-email:}")
+    private String remitenteEmail;
 
     public void enviarOtp(String destinatario, String codigo) {
-        if ("smtp.gmail.com".equalsIgnoreCase(mailHost)
-                && (mailUsername.isBlank() || mailPassword.isBlank())) {
-            log.error("SMTP Gmail configurado pero faltan MAIL_USERNAME o MAIL_PASSWORD en application-local.properties o variables de entorno.");
+        if (brevoApiKey.isBlank() || remitenteEmail.isBlank()) {
+            log.error("Brevo no esta configurado: falta BREVO_API_KEY o BREVO_SENDER_EMAIL.");
             throw new ServicioNoDisponibleException(
-                    "El envío de correos aún no tiene configurada la cuenta remitente del servidor.");
+                    "El envio de correos aun no tiene configurada la cuenta remitente del servidor.");
         }
 
         try {
@@ -50,22 +43,21 @@ public class EmailService {
             String html = FreeMarkerTemplateUtils.processTemplateIntoString(template,
                     Map.of("codigo", codigo, "expiracionMinutos", expiracionMinutos));
 
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mensaje, true, "UTF-8");
-            String remitenteEfectivo = !mailUsername.isBlank() ? mailUsername : remitente;
-            helper.setFrom(remitenteEfectivo, "GestoPago");
-            helper.setTo(destinatario);
-            helper.setSubject("Tu código de verificación · GestoPago");
-            helper.setText(html, true);
+            BrevoEmailRequest request = new BrevoEmailRequest(
+                    new BrevoEmailRequest.Remitente("GestoPago", remitenteEmail),
+                    List.of(new BrevoEmailRequest.Destinatario(destinatario)),
+                    "Tu codigo de verificacion . GestoPago",
+                    html
+            );
 
-            mailSender.send(mensaje);
-            log.info("OTP enviado por SMTP ({}) a: {}", mailHost, destinatario);
+            brevoClient.enviarCorreo(brevoApiKey, request);
+            log.info("OTP enviado via Brevo a: {}", destinatario);
         } catch (ServicioNoDisponibleException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error al enviar OTP a {} vía {}: {}", destinatario, mailHost, e.getMessage(), e);
+            log.error("Error al enviar OTP a {} via Brevo: {}", destinatario, e.getMessage(), e);
             throw new ServicioNoDisponibleException(
-                    "No pudimos enviar el código de verificación a tu correo en este momento. Verifica tu dirección o intenta más tarde.");
+                    "No pudimos enviar el codigo de verificacion a tu correo en este momento. Verifica tu direccion o intenta mas tarde.");
         }
     }
 }
