@@ -3,6 +3,7 @@ package com.proyecto.servicios.service.compras;
 import com.proyecto.servicios.entity.clientes.Usuario;
 import com.proyecto.servicios.entity.transacciones.Transaccion;
 import com.proyecto.servicios.enums.EstadoTransaccion;
+import com.proyecto.servicios.exception.AutenticacionGestoPagoException;
 import com.proyecto.servicios.exception.ComunicacionGestoPagoException;
 import com.proyecto.servicios.exception.RespuestaNoExitosaGestoPagoException;
 import com.proyecto.servicios.exception.TimeoutGestoPagoException;
@@ -37,11 +38,11 @@ public class CompraServiceImpl implements CompraService {
             // (o FALLIDA si GestoPago respondió un código de no-éxito).
             return transaccionService.procesar(request, correoAutenticado);
 
-        } catch (ComunicacionGestoPagoException | TimeoutGestoPagoException
-                 | RespuestaNoExitosaGestoPagoException e) {
-            // GestoPago no está disponible (caído/timeout/respuesta no exitosa).
-            // procesar() ya guardó el intento por su upc; lo recuperamos y, para
-            // esta entrega, garantizamos que quede como RECHAZADA (FALLIDA).
+        } catch (AutenticacionGestoPagoException | ComunicacionGestoPagoException
+                 | TimeoutGestoPagoException | RespuestaNoExitosaGestoPagoException e) {
+            // GestoPago no está disponible (caído/sin token/timeout/respuesta no exitosa).
+            // procesar() ya guardó el intento por su upc; lo recuperamos y garantizamos
+            // que quede como FALLIDA sin devolver 401 al cliente.
             log.warn("GestoPago no disponible para upc={}: {}. Se registra como FALLIDA.",
                     request.getIdempotencyKey(), e.getMessage());
 
@@ -50,7 +51,7 @@ public class CompraServiceImpl implements CompraService {
 
             if (tx.getEstado() != EstadoTransaccion.FALLIDA) {
                 tx = persistenciaService.marcarFallida(tx.getId(), null,
-                        "GestoPago no disponible. Compra registrada como rechazada.");
+                        "El proveedor del servicio no se encuentra disponible temporalmente. No se realizó ningún cargo a tu cuenta.");
             }
             return mapear(tx);
         }

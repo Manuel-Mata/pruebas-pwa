@@ -52,9 +52,9 @@ public class SecurityConfig {
                     jwt.jwtAuthenticationConverter(keycloakRealmRoleConverter)))
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req, res, ex) ->
-                    escribir(res, 401, "Autenticaci\u00f3n requerida: token ausente, inv\u00e1lido o vencido."))
+                    escribir(res, 401, "Tu sesión ha expirado. Por favor inicia sesión nuevamente."))
                 .accessDeniedHandler((req, res, ex) ->
-                    escribir(res, 403, "No tiene permisos para acceder a este recurso.")));
+                    escribir(res, 403, "No cuentas con permisos para realizar esta acción.")));
         return http.build();
     }
 
@@ -69,9 +69,9 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req, res, ex) ->
-                    escribir(res, 401, "Autenticación requerida: token ausente, inválido o vencido."))
+                    escribir(res, 401, "Tu sesión ha expirado. Por favor inicia sesión nuevamente."))
                 .accessDeniedHandler((req, res, ex) ->
-                    escribir(res, 403, "No tiene permisos para acceder a este recurso.")))
+                    escribir(res, 403, "No cuentas con permisos para realizar esta acción.")))
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/verify-otp", "/clientes").permitAll()
                 .requestMatchers("/catalogos/**").permitAll()

@@ -2,10 +2,13 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './hooks/useAuth';
+import Admin from './pages/Admin';
 import Catalogo from './pages/Catalogo';
 import Comprar from './pages/Comprar';
 import Historial from './pages/Historial';
 import Login from './pages/Login';
+import Perfil from './pages/Perfil';
+import Registro from './pages/Registro';
 import VerifyOtp from './pages/VerifyOtp';
 
 function AppLayout() {
@@ -26,6 +29,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/verify-otp" element={<VerifyOtp />} />
+          <Route path="/registro" element={<Registro />} />
 
           <Route
             element={
@@ -37,6 +41,15 @@ export default function App() {
             <Route path="/catalogo" element={<Catalogo />} />
             <Route path="/comprar/:id" element={<Comprar />} />
             <Route path="/historial" element={<Historial />} />
+            <Route path="/perfil" element={<Perfil />} />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <Admin />
+                </ProtectedRoute>
+              }
+            />
           </Route>
 
           <Route path="*" element={<Navigate to="/catalogo" replace />} />

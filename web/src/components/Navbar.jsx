@@ -12,11 +12,11 @@ export default function Navbar() {
 
   return (
     <header className="navbar">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
         <NavLink to="/catalogo" className="navbar-brand">
           <span>GestoPago</span>
-          <span className="badge badge-neutral" style={{ fontSize: '0.68rem' }}>
-            2FA
+          <span className={`badge badge-${user?.rol || 'USER'}`}>
+            {user?.rol || 'USER'}
           </span>
         </NavLink>
 
@@ -33,6 +33,20 @@ export default function Navbar() {
           >
             Historial
           </NavLink>
+          <NavLink
+            to="/perfil"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            Mi Perfil
+          </NavLink>
+          {user?.isAdmin && (
+            <NavLink
+              to="/admin"
+              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            >
+              Panel Admin
+            </NavLink>
+          )}
         </nav>
       </div>
 

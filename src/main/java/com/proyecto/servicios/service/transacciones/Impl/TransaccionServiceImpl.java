@@ -99,14 +99,13 @@ public class TransaccionServiceImpl implements TransaccionService {
     private ProductoCatalogo buscarProductoEnCatalogo(Integer idServicio, Integer idProducto) {
         CatalogoSnapshot snapshot = catalogoSnapshotRepository.findFirstByOrderByFechaSincronizacionDesc()
                 .orElseThrow(() -> new CatalogoNoEncontradoException(
-                        "Aún no se ha sincronizado el catálogo. Ejecuta primero POST /catalogos/sincronizar."));
+                        "El catálogo de servicios aún no está disponible. Intenta nuevamente en unos minutos."));
 
         return snapshot.getProductos().stream()
                 .filter(p -> Objects.equals(p.getIdServicio(), idServicio) && Objects.equals(p.getIdProducto(), idProducto))
                 .findFirst()
                 .orElseThrow(() -> new CatalogoNoEncontradoException(
-                        "El producto idServicio=" + idServicio + ", idProducto=" + idProducto
-                                + " no existe en el catálogo sincronizado."));
+                        "El producto o servicio seleccionado no se encuentra disponible en este momento."));
     }
 
     private Map<String, Object> construirPayload(ProductoCatalogo producto, TransaccionSolicitudRequest request,
@@ -142,12 +141,13 @@ public class TransaccionServiceImpl implements TransaccionService {
             log.warn("Timeout esperando respuesta de sendTx (transaccionId={}); queda en reconciliación.", transaccionId);
             persistenciaService.marcarEnReconciliacion(transaccionId);
             throw new TimeoutGestoPagoException(
-                    "GestoPago no respondió a tiempo; la transacción quedó pendiente de reconciliación (confirmTx.do).", e);
+                    "El proveedor tardó demasiado en responder. Estamos verificando el estado de tu operación.", e);
         } catch (FeignException e) {
             log.error("Error de comunicación al enviar la transacción a GestoPago (transaccionId={}): {}",
                     transaccionId, e.getMessage());
-            persistenciaService.marcarFallida(transaccionId, null, "Error de comunicación con GestoPago: " + e.getMessage());
-            throw new ComunicacionGestoPagoException("No fue posible comunicarse con GestoPago", e);
+            persistenciaService.marcarFallida(transaccionId, null,
+                    "El proveedor del servicio no se encuentra disponible en este momento. No se realizó ningún cargo a tu cuenta.");
+            throw new ComunicacionGestoPagoException("El proveedor del servicio no se encuentra disponible en este momento.", e);
         }
     }
 

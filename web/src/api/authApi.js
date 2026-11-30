@@ -40,4 +40,12 @@ export function extraerMensajeError(error, fallback = 'Ocurrió un error inesper
   return error?.response?.data?.mensaje || error?.message || fallback;
 }
 
+export function extraerErroresCampos(error) {
+  const datos = error?.response?.data?.datos;
+  if (datos && typeof datos === 'object' && !Array.isArray(datos)) {
+    return datos;
+  }
+  return null;
+}
+
 export default authApi;

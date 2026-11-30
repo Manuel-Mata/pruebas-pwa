@@ -1,0 +1,16 @@
+# Copia este archivo como application-local.properties (ignorado por Git)
+# y configura tus credenciales locales reales. NUNCA subas application-local.properties a Git.
+
+# MongoDB Atlas URI
+MONGODB_URI=mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/catalogo_dev
+
+# Correo SMTP real (Gmail)
+# Cómo crear una Contraseña de Aplicación en Google:
+# Cuenta de Google -> Seguridad -> Verificación en 2 pasos -> Contraseñas de aplicaciones.
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_SMTP_AUTH=true
+MAIL_STARTTLS=true
+MAIL_USERNAME=tu_correo@gmail.com
+MAIL_PASSWORD=tu_app_password_de_16_caracteres
+MAIL_FROM=tu_correo@gmail.com

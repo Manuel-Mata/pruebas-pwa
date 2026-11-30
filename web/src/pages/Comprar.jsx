@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
+import TicketModal from '../components/TicketModal';
 import { useCompras } from '../hooks/useCompras';
+import ServiceIcon from '../utils/serviceIcons';
 
 function generarUpc() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -13,14 +14,12 @@ function generarUpc() {
 export default function Comprar() {
   const { id } = useParams();
   const location = useLocation();
-  const { user } = useAuth();
   const { obtenerProducto, obtenerCuentasCliente, realizarCompra } = useCompras();
 
   const [producto, setProducto] = useState(location.state?.producto || null);
   const [cuentas, setCuentas] = useState([]);
   const [cuentaId, setCuentaId] = useState('');
   const [referenciaPago, setReferenciaPago] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState(() => generarUpc());
   const [loadingInit, setLoadingInit] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -33,8 +32,8 @@ export default function Comprar() {
       setError('');
       try {
         const [prod, listaCuentas] = await Promise.all([
-          producto ? Promise.resolve(producto) : obtenerProducto(id),
-          user?.cid ? obtenerCuentasCliente(user.cid) : Promise.resolve([]),
+          location.state?.producto ? Promise.resolve(location.state.producto) : obtenerProducto(id),
+          obtenerCuentasCliente(),
         ]);
         if (!activo) return;
         setProducto(prod);
@@ -53,11 +52,16 @@ export default function Comprar() {
     return () => {
       activo = false;
     };
-  }, [id, user?.cid, obtenerProducto, obtenerCuentasCliente]);
+  }, [id, location.state?.producto, obtenerProducto, obtenerCuentasCliente]);
+
+  const esTelefono = producto?.tipoFront === 1;
+  const refLimpia = referenciaPago.trim();
+  const refInvalida =
+    refLimpia.length > 0 && esTelefono && !/^\d{10}$/.test(refLimpia);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!producto) return;
+    if (!producto || refInvalida || !refLimpia) return;
     setError('');
     setResultado(null);
     setSubmitting(true);
@@ -66,8 +70,8 @@ export default function Comprar() {
         cuentaId: Number(cuentaId),
         idServicio: producto.idServicio,
         idProducto: producto.idProducto,
-        referenciaPago: referenciaPago.trim(),
-        idempotencyKey: idempotencyKey.trim(),
+        referenciaPago: refLimpia,
+        idempotencyKey: generarUpc(),
       });
       setResultado(resp);
     } catch (err) {
@@ -80,64 +84,62 @@ export default function Comprar() {
   if (loadingInit) {
     return (
       <div className="container">
-        <div className="card">Cargando información del producto y cuentas...</div>
+        <div className="card">Cargando información del producto y tus cuentas...</div>
       </div>
     );
   }
 
   return (
-    <div className="container" style={{ maxWidth: '720px' }}>
+    <div className="container" style={{ maxWidth: '680px' }}>
       <div style={{ marginBottom: '16px' }}>
-        <Link to="/catalogo" style={{ color: 'var(--accent)', fontWeight: 600, fontSize: '0.9rem' }}>
+        <Link to="/catalogo" style={{ color: 'var(--primary)', fontWeight: 700, fontSize: '0.9rem' }}>
           ← Volver al catálogo
         </Link>
       </div>
 
       {producto && (
         <div className="card" style={{ marginBottom: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px' }}>
-            <div>
-              <span className="badge badge-neutral" style={{ marginBottom: '8px' }}>
-                {producto.servicio}
-              </span>
-              <h1 style={{ margin: '0 0 6px', fontSize: '1.45rem' }}>{producto.producto}</h1>
-              <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                ID Producto: {producto.idProducto} · ID Servicio: {producto.idServicio}
-              </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' }}>
+            <ServiceIcon servicio={producto.servicio} tipoFront={producto.tipoFront} size="lg" />
+            <div style={{ flex: 1, minWidth: '200px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                <span className="badge badge-ADMIN">{producto.servicio}</span>
+                <span className="badge badge-neutral">
+                  {esTelefono ? 'Recarga telefónica' : 'Pago con referencia'}
+                </span>
+              </div>
+              <h1 style={{ margin: '0 0 4px', fontSize: '1.35rem' }}>{producto.producto}</h1>
             </div>
-            <div className="price">${Number(producto.precio ?? 0).toFixed(2)}</div>
+            <div className="price" style={{ fontSize: '1.75rem', color: 'var(--primary)' }}>
+              ${Number(producto.precio ?? 0).toFixed(2)}
+            </div>
           </div>
+
           {producto.legend && (
-            <p style={{ marginTop: '14px', marginBottom: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            <p style={{ marginTop: '14px', marginBottom: 0, fontSize: '0.83rem', color: 'var(--text-muted)', background: 'var(--surface-muted)', padding: '10px 14px', borderRadius: '10px' }}>
               {producto.legend}
             </p>
           )}
         </div>
       )}
 
+      {resultado && (
+        <div style={{ marginBottom: '20px' }}>
+          <TicketModal transaccion={resultado} inline />
+          <div style={{ marginTop: '12px', textAlign: 'right' }}>
+            <Link to="/historial" style={{ color: 'var(--primary)', fontWeight: 700, fontSize: '0.9rem' }}>
+              Ir al historial completo →
+            </Link>
+          </div>
+        </div>
+      )}
+
       <div className="card">
-        <h2 style={{ margin: '0 0 16px', fontSize: '1.15rem' }}>Confirmar compra</h2>
+        <h2 style={{ margin: '0 0 16px', fontSize: '1.12rem' }}>Confirmar pago</h2>
 
         {error && <div className="alert alert-error">{error}</div>}
 
-        {resultado && (
-          <div className={`alert ${resultado.estado === 'EXITOSA' ? 'alert-success' : 'alert-info'}`}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <strong>Movimiento #{resultado.id} registrado</strong>
-              <span className={`badge badge-${resultado.estado}`}>{resultado.estado}</span>
-            </div>
-            <div>UPC: <span className="mono">{resultado.upc}</span></div>
-            <div>Monto: <strong>${Number(resultado.monto ?? 0).toFixed(2)}</strong></div>
-            {resultado.mensaje && <div>Detalle: {resultado.mensaje}</div>}
-            <div style={{ marginTop: '10px' }}>
-              <Link to="/historial" style={{ fontWeight: 700, textDecoration: 'underline' }}>
-                Ver en historial →
-              </Link>
-            </div>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="form-group">
             <label className="form-label" htmlFor="cuentaId">
               Cuenta de cargo
@@ -157,58 +159,53 @@ export default function Comprar() {
                 ))}
               </select>
             ) : (
-              <input
-                id="cuentaId"
-                type="number"
-                className="form-input"
-                placeholder="ID de tu cuenta"
-                value={cuentaId}
-                onChange={(e) => setCuentaId(e.target.value)}
-                required
-              />
+              <div className="alert alert-warning">No tienes cuentas asociadas.</div>
             )}
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="referenciaPago">
-              {producto?.tipoFront === 1 ? 'Número telefónico' : 'Número de referencia'}
+              {esTelefono ? 'Número telefónico (10 dígitos)' : 'Número de referencia'}
             </label>
             <input
               id="referenciaPago"
               type="text"
-              className="form-input"
-              placeholder={producto?.tipoFront === 1 ? '5551234567' : 'Referencia de pago'}
+              maxLength={esTelefono ? 10 : 60}
+              className={`form-input ${
+                refLimpia ? (refInvalida ? 'input-error' : 'input-valid') : ''
+              }`}
+              placeholder={esTelefono ? '5551234567' : 'Ingresa tu referencia de pago'}
               value={referenciaPago}
-              onChange={(e) => setReferenciaPago(e.target.value)}
+              onChange={(e) =>
+                setReferenciaPago(
+                  esTelefono ? e.target.value.replace(/\D/g, '').slice(0, 10) : e.target.value
+                )
+              }
               required
             />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="upc">
-              Llave de idempotencia (UPC)
-            </label>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input
-                id="upc"
-                type="text"
-                className="form-input mono"
-                value={idempotencyKey}
-                onChange={(e) => setIdempotencyKey(e.target.value)}
-                required
-              />
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setIdempotencyKey(generarUpc())}
+            {refLimpia && (
+              <div
+                className={`field-feedback ${
+                  refInvalida ? 'field-feedback-error' : 'field-feedback-valid'
+                }`}
               >
-                Nuevo UUID
-              </button>
-            </div>
+                <span>{refInvalida ? '✗' : '✓'}</span>
+                <span>
+                  {refInvalida
+                    ? 'El número telefónico debe tener exactamente 10 dígitos.'
+                    : 'Referencia válida.'}
+                </span>
+              </div>
+            )}
           </div>
 
-          <button type="submit" className="btn btn-primary btn-block" disabled={submitting || !producto}>
-            {submitting ? 'Procesando compra...' : 'Pagar ahora'}
+          <button
+            type="submit"
+            className="btn btn-primary btn-block"
+            style={{ marginTop: '8px' }}
+            disabled={submitting || !producto || !refLimpia || refInvalida || !cuentaId}
+          >
+            {submitting ? 'Procesando pago...' : 'Pagar ahora'}
           </button>
         </form>
       </div>

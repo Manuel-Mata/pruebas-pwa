@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { verificarServicioKeycloak } from '../api/apiClient';
 import { useCompras } from '../hooks/useCompras';
+import ServiceIcon from '../utils/serviceIcons';
 
 export default function Catalogo() {
   const { listarCatalogo } = useCompras();
@@ -11,7 +11,6 @@ export default function Catalogo() {
   const [servicioFiltro, setServicioFiltro] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [kcInfo, setKcInfo] = useState(null);
 
   useEffect(() => {
     let activo = true;
@@ -28,15 +27,6 @@ export default function Catalogo() {
       }
     }
     cargar();
-
-    verificarServicioKeycloak()
-      .then((info) => {
-        if (activo) setKcInfo(info);
-      })
-      .catch(() => {
-        if (activo) setKcInfo({ error: true });
-      });
-
     return () => {
       activo = false;
     };
@@ -66,7 +56,7 @@ export default function Catalogo() {
   }, [productos, busqueda, servicioFiltro]);
 
   return (
-    <div className="container">
+    <div className="container-wide">
       <div className="page-header">
         <div>
           <h1 className="page-title">Catálogo de Servicios y Recargas</h1>
@@ -76,12 +66,6 @@ export default function Catalogo() {
               : `${filtrados.length} producto(s) mostrados de ${productos.length} disponibles`}
           </p>
         </div>
-
-        {kcInfo && !kcInfo.error && (
-          <div className="badge badge-ACTIVA" title="GET /api/me autenticado con Keycloak">
-            Keycloak S2S OK · {kcInfo.client}
-          </div>
-        )}
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
@@ -90,15 +74,15 @@ export default function Catalogo() {
         <input
           type="text"
           className="form-input"
-          style={{ maxWidth: '340px' }}
-          placeholder="Buscar por producto, servicio o ID..."
+          style={{ maxWidth: '360px' }}
+          placeholder="Buscar por producto, servicio o #ID..."
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
 
         <select
           className="form-select"
-          style={{ maxWidth: '260px' }}
+          style={{ maxWidth: '280px' }}
           value={servicioFiltro}
           onChange={(e) => setServicioFiltro(e.target.value)}
         >
@@ -117,27 +101,28 @@ export default function Catalogo() {
         <div className="grid-catalogo">
           {filtrados.slice(0, 60).map((p) => (
             <div key={`${p.idServicio}-${p.idProducto}`} className="card product-card">
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
-                  <span className="badge badge-neutral">{p.servicio}</span>
-                  <span className="mono" style={{ color: 'var(--text-muted)' }}>
-                    #{p.idProducto}
-                  </span>
+              <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
+                <ServiceIcon servicio={p.servicio} tipoFront={p.tipoFront} size="md" />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px', marginBottom: '6px' }}>
+                    <span className="badge badge-ADMIN">{p.servicio}</span>
+                    <span className="mono" style={{ color: 'var(--text-muted)' }}>
+                      #{p.idProducto}
+                    </span>
+                  </div>
+                  <h3 style={{ margin: '0 0 4px', fontSize: '1.02rem' }}>{p.producto}</h3>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    {p.tipoFront === 1 ? 'Recarga telefónica' : 'Pago con referencia'}
+                  </p>
                 </div>
-                <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>{p.producto}</h3>
-                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  {p.tipoFront === 1 ? 'Recarga telefónica' : 'Pago con referencia'} · Servicio {p.idServicio}
-                </p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-                <span className="price">
-                  ${Number(p.precio ?? 0).toFixed(2)}
-                </span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', paddingTop: '8px', borderTop: '1px solid var(--border)' }}>
+                <span className="price">${Number(p.precio ?? 0).toFixed(2)}</span>
                 <Link
                   to={`/comprar/${p.idProducto}`}
                   state={{ producto: p }}
-                  className="btn btn-primary"
+                  className="btn btn-primary btn-sm"
                 >
                   Comprar
                 </Link>
@@ -148,8 +133,8 @@ export default function Catalogo() {
       )}
 
       {filtrados.length > 60 && (
-        <p style={{ marginTop: '18px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-          Mostrando los primeros 60 resultados. Usa el buscador o el filtro por servicio para acotar la lista.
+        <p style={{ marginTop: '18px', color: 'var(--text-muted)', fontSize: '0.86rem' }}>
+          Mostrando los primeros 60 productos. Usa el buscador o filtro por servicio para refinar.
         </p>
       )}
     </div>
