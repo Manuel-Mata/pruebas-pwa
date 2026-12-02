@@ -74,6 +74,7 @@ public class SecurityConfig {
                     escribir(res, 403, "No cuentas con permisos para realizar esta acción.")))
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/verify-otp", "/clientes").permitAll()
+                .requestMatchers(HttpMethod.GET, "/clientes/correo-disponible").permitAll()
                 .requestMatchers("/catalogos/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
                                  "/actuator/health", "/error").permitAll()

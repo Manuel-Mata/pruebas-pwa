@@ -114,6 +114,13 @@ public class ClienteService {
     private boolean esVacio(String s) { return s == null || s.isBlank(); }
 
     @Transactional(readOnly = true)
+    public boolean correoDisponible(String correo) {
+        String normalizado = correo.trim().toLowerCase(Locale.ROOT);
+        boolean existe = clienteRepository.existsByCorreo(normalizado) || usuarioRepository.existsByCorreo(normalizado);
+        return !existe;
+    }
+
+    @Transactional(readOnly = true)
     public ClienteDetalleResponse obtenerMiPerfil(String correo) {
         Usuario u = usuarioRepository.findByCorreo(correo.trim().toLowerCase(Locale.ROOT))
                 .orElseThrow(UsuarioNoEncontradoException::new);

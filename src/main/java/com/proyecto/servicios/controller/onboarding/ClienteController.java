@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -37,6 +38,13 @@ public class ClienteController {
         ClienteRegistroResponse response = clienteService.registrarCliente(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(GenericResponse.exito(HttpStatus.CREATED.value(), "Cliente registrado exitosamente.", response));
+    }
+
+    @GetMapping("/correo-disponible")
+    public ResponseEntity<GenericResponse<Boolean>> correoDisponible(@RequestParam String correo) {
+        boolean disponible = clienteService.correoDisponible(correo);
+        String mensaje = disponible ? "El correo está disponible." : "El correo ya está registrado.";
+        return ResponseEntity.ok(GenericResponse.exito(mensaje, disponible));
     }
 
     @GetMapping("/me")
