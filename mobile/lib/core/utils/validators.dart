@@ -33,6 +33,29 @@ class Validadores {
     unicode: true,
   );
 
+  /// Número exterior: obligatorio, máx. 10 caracteres. Formatos: 123, 45-B, 12A o S/N.
+  static String? numeroExterior(String valor) {
+    final v = valor.trim().toUpperCase();
+    if (v.isEmpty) return 'El número exterior es obligatorio.';
+    if (v.length > 10) return 'El número exterior debe tener máximo 10 caracteres.';
+    if (v == 'S/N' || v == 'SN') return null;
+    if (!RegExp(r'^\d{1,6}[A-Z]{0,3}(-[A-Z0-9]{1,4})?$').hasMatch(v)) {
+      return 'Formato inválido. Ejemplos: 123, 45-B, 12A o S/N.';
+    }
+    return null;
+  }
+
+  /// Número interior: opcional, máx. 10 caracteres (letras, números y un guion).
+  static String? numeroInterior(String valor) {
+    final v = valor.trim();
+    if (v.isEmpty) return null;
+    if (v.length > 10) return 'El número interior debe tener máximo 10 caracteres.';
+    if (!RegExp(r'^[A-Za-z0-9]+(-[A-Za-z0-9]+)?$').hasMatch(v)) {
+      return 'Solo letras, números y un guion (ej. 4, 2-B).';
+    }
+    return null;
+  }
+
   /// Valida la referencia/teléfono según el tipo de producto.
   /// Devuelve el mensaje de error, o null si es válida.
   static String? referencia(String valor, {required bool esTelefono}) {

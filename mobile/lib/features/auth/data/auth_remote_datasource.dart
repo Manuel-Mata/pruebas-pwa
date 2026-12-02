@@ -5,8 +5,13 @@ class AuthRemoteDataSource {
   final Dio dio;
   AuthRemoteDataSource(this.dio);
 
-  Future<void> login(String correo, String password) async {
-    await dio.post('/auth/login', data: {'correo': correo, 'password': password});
+  Future<String> login(String correo, String password) async {
+    final res = await dio
+        .post('/auth/login', data: {'correo': correo, 'password': password});
+    final data = res.data;
+    final datos = (data is Map && data['datos'] is Map) ? data['datos'] : data;
+    final metodo = (datos is Map) ? datos['metodo']?.toString() : null;
+    return metodo == 'TOTP' ? 'TOTP' : 'EMAIL';
   }
 
   Future<String> verifyOtp(String correo, String codigo) async {

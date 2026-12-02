@@ -96,6 +96,16 @@ class _ComprarPageState extends ConsumerState<ComprarPage> {
       });
       ref.invalidate(historialProvider);
       ref.invalidate(misCuentasProvider);
+      if (tx.ticketEnviado != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tx.ticketEnviado == true
+                ? 'Comprobante enviado a tu correo electrónico.'
+                : 'No se pudo enviar el comprobante por correo.'),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = mensajeDeError(e));
@@ -524,6 +534,8 @@ class _ResultadoCompra extends StatelessWidget {
               ),
               child: TicketView(t: tx, fechaLocal: fechaLocal),
             ),
+            LeyendaServicioBox(leyenda: tx.leyenda),
+            TicketEnviadoAviso(enviado: tx.ticketEnviado),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),

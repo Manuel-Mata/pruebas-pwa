@@ -290,6 +290,10 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
     return errorCliente;
   }
 
+  /// Un campo se habilita solo si el anterior está lleno y sin errores.
+  bool _ok(Map<String, String?> errores, String campo, String texto) =>
+      texto.trim().isNotEmpty && errores[campo] == null;
+
   Map<String, String?> _evaluarErroresCliente() {
     return {
       'nombre': Validadores.nombreCampo(_nombre.text,
@@ -321,10 +325,8 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
           : null,
       'calle': Validadores.textoLibre(_calle.text,
           etiqueta: 'La calle', max: 100, obligatorio: true),
-      'numeroExterior': Validadores.textoLibre(_numExt.text,
-          etiqueta: 'El número exterior', max: 20, obligatorio: true),
-      'numeroInterior': Validadores.textoLibre(_numInt.text,
-          etiqueta: 'El número interior', max: 20, obligatorio: false),
+      'numeroExterior': Validadores.numeroExterior(_numExt.text),
+      'numeroInterior': Validadores.numeroInterior(_numInt.text),
     };
   }
 
@@ -563,6 +565,11 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
       children: [
         TextFormField(
           controller: _nombre,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(
+                RegExp(r'[A-Za-zÁÉÍÓÚÜáéíóúüÑñ ]')),
+            LengthLimitingTextInputFormatter(60),
+          ],
           textCapitalization: TextCapitalization.words,
           onChanged: (_) => setState(() => _limpiarErrorServidor('nombre')),
           decoration: InputDecoration(
@@ -575,6 +582,12 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         const SizedBox(height: 12),
         TextFormField(
           controller: _segundoNombre,
+          enabled: _ok(errores, 'nombre', _nombre.text),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(
+                RegExp(r'[A-Za-zÁÉÍÓÚÜáéíóúüÑñ ]')),
+            LengthLimitingTextInputFormatter(60),
+          ],
           textCapitalization: TextCapitalization.words,
           onChanged: (_) =>
               setState(() => _limpiarErrorServidor('segundoNombre')),
@@ -588,6 +601,12 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         const SizedBox(height: 12),
         TextFormField(
           controller: _apellidoPaterno,
+          enabled: _ok(errores, 'nombre', _nombre.text),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(
+                RegExp(r'[A-Za-zÁÉÍÓÚÜáéíóúüÑñ ]')),
+            LengthLimitingTextInputFormatter(60),
+          ],
           textCapitalization: TextCapitalization.words,
           onChanged: (_) =>
               setState(() => _limpiarErrorServidor('apellidoPaterno')),
@@ -601,6 +620,12 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         const SizedBox(height: 12),
         TextFormField(
           controller: _apellidoMaterno,
+          enabled: _ok(errores, 'apellidoPaterno', _apellidoPaterno.text),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(
+                RegExp(r'[A-Za-zÁÉÍÓÚÜáéíóúüÑñ ]')),
+            LengthLimitingTextInputFormatter(60),
+          ],
           textCapitalization: TextCapitalization.words,
           onChanged: (_) =>
               setState(() => _limpiarErrorServidor('apellidoMaterno')),
@@ -614,6 +639,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         const SizedBox(height: 12),
         TextFormField(
           controller: _fechaNacCtrl,
+          enabled: _ok(errores, 'apellidoMaterno', _apellidoMaterno.text),
           readOnly: true,
           onTap: _seleccionarFecha,
           decoration: InputDecoration(
@@ -690,6 +716,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         const SizedBox(height: 12),
         TextFormField(
           controller: _rfc,
+          enabled: _ok(errores, 'curp', _curp.text),
           inputFormatters: [
             _UpperCaseFormatter(),
             LengthLimitingTextInputFormatter(13),
@@ -767,6 +794,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         const SizedBox(height: 12),
         TextFormField(
           controller: _telMovil,
+          enabled: _ok(errores, 'correo', _correo.text),
           keyboardType: TextInputType.phone,
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
@@ -785,6 +813,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         const SizedBox(height: 12),
         TextFormField(
           controller: _telAlterno,
+          enabled: _ok(errores, 'telefonoMovil', _telMovil.text),
           keyboardType: TextInputType.phone,
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
@@ -1039,6 +1068,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         const SizedBox(height: 12),
         TextFormField(
           controller: _calle,
+          enabled: _colonia != null && _colonia!.isNotEmpty,
           inputFormatters: [LengthLimitingTextInputFormatter(100)],
           onChanged: (_) => setState(() => _limpiarErrorServidor('calle')),
           decoration: InputDecoration(
@@ -1054,12 +1084,17 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
             Expanded(
               child: TextFormField(
                 controller: _numExt,
-                inputFormatters: [LengthLimitingTextInputFormatter(20)],
+                enabled: _ok(errores, 'calle', _calle.text),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9/-]')),
+                  _UpperCaseFormatter(),
+                  LengthLimitingTextInputFormatter(10),
+                ],
                 onChanged: (_) =>
                     setState(() => _limpiarErrorServidor('numeroExterior')),
                 decoration: InputDecoration(
                   labelText: 'Núm. exterior *',
-                  hintText: '123',
+                  hintText: '123, 45-B o S/N',
                   errorText: _errorCampo('numeroExterior',
                       errores['numeroExterior'], _numExt.text),
                 ),
@@ -1069,7 +1104,12 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
             Expanded(
               child: TextFormField(
                 controller: _numInt,
-                inputFormatters: [LengthLimitingTextInputFormatter(20)],
+                enabled: _ok(errores, 'numeroExterior', _numExt.text),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9/-]')),
+                  _UpperCaseFormatter(),
+                  LengthLimitingTextInputFormatter(10),
+                ],
                 onChanged: (_) =>
                     setState(() => _limpiarErrorServidor('numeroInterior')),
                 decoration: InputDecoration(

@@ -34,6 +34,7 @@ class AuthState {
   final bool puedeUsarHuella;
   final String correoGuardado;
   final bool sugerirActivarHuella;
+  final String metodoOtp;
 
   const AuthState({
     this.fase = AuthFase.iniciando,
@@ -42,6 +43,7 @@ class AuthState {
     this.puedeUsarHuella = false,
     this.correoGuardado = '',
     this.sugerirActivarHuella = false,
+    this.metodoOtp = 'EMAIL',
   });
 
   AuthState copy({
@@ -51,6 +53,7 @@ class AuthState {
     bool? puedeUsarHuella,
     String? correoGuardado,
     bool? sugerirActivarHuella,
+    String? metodoOtp,
   }) =>
       AuthState(
         fase: fase ?? this.fase,
@@ -60,6 +63,7 @@ class AuthState {
         correoGuardado: correoGuardado ?? this.correoGuardado,
         sugerirActivarHuella:
             sugerirActivarHuella ?? this.sugerirActivarHuella,
+        metodoOtp: metodoOtp ?? this.metodoOtp,
       );
 }
 
@@ -109,8 +113,9 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> login(String correo, String password) async {
     state = state.copy(fase: AuthFase.cargando);
     try {
-      await repo.login(correo, password);
-      state = state.copy(fase: AuthFase.otpRequerido, correo: correo);
+      final metodo = await repo.login(correo, password);
+      state = state.copy(
+          fase: AuthFase.otpRequerido, correo: correo, metodoOtp: metodo);
     } catch (e) {
       state = state.copy(fase: AuthFase.error, mensaje: mensajeDeError(e));
     }

@@ -9,6 +9,7 @@ import '../../compras/presentation/compras_providers.dart';
 import '../../registro/presentation/password_checklist_widget.dart';
 import '../data/perfil_remote_datasource.dart';
 import '../domain/perfil_cliente.dart';
+import 'totp_card.dart';
 
 final perfilDataSourceProvider = Provider<PerfilRemoteDataSource>(
   (ref) => PerfilRemoteDataSource(ref.watch(dioProvider)),
@@ -393,6 +394,10 @@ class _PerfilPageState extends ConsumerState<PerfilPage> {
             ),
             const SizedBox(height: 16),
           ],
+
+          // 3.5 Google Authenticator
+          const TotpCard(),
+          const SizedBox(height: 16),
 
           // 4. Cambiar contraseña
           Card(

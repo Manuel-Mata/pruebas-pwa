@@ -191,6 +191,8 @@ class ComprobanteSheet extends StatelessWidget {
             ],
           ),
         ),
+        LeyendaServicioBox(leyenda: t.leyenda),
+        TicketEnviadoAviso(enviado: t.ticketEnviado),
         const SizedBox(height: 14),
         Row(
           children: [
@@ -232,4 +234,86 @@ void mostrarTicket(BuildContext context, Transaccion t) {
       child: SingleChildScrollView(child: ComprobanteSheet(t: t)),
     ),
   );
+}
+
+
+/// Leyenda del catálogo de GestoPago para el producto comprado.
+class LeyendaServicioBox extends StatelessWidget {
+  final String? leyenda;
+  const LeyendaServicioBox({super.key, required this.leyenda});
+
+  @override
+  Widget build(BuildContext context) {
+    final texto = leyenda?.trim() ?? '';
+    if (texto.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, size: 16, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                const TextSpan(
+                  text: 'Leyenda del servicio: ',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(text: texto),
+              ]),
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.35,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso de que el comprobante se envió (o no) al correo del usuario.
+class TicketEnviadoAviso extends StatelessWidget {
+  final bool? enviado;
+  const TicketEnviadoAviso({super.key, required this.enviado});
+
+  @override
+  Widget build(BuildContext context) {
+    if (enviado == null) return const SizedBox.shrink();
+    final ok = enviado == true;
+    final color = ok ? AppColors.success : AppColors.warning;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(ok ? Icons.mark_email_read_outlined : Icons.mail_outline,
+              size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              ok
+                  ? 'Te enviamos el comprobante a tu correo electrónico.'
+                  : 'No pudimos enviar el comprobante a tu correo. Quedó guardado en tu historial.',
+              style: TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w600, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -70,7 +70,9 @@ class _OtpPageState extends ConsumerState<OtpPage> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Enviamos un código de 6 dígitos a ${state.correo}',
+                        state.metodoOtp == 'TOTP'
+                            ? 'Abre Google Authenticator e ingresa el código de 6 dígitos de GestoPago.'
+                            : 'Enviamos un código de 6 dígitos a ${state.correo}',
                         style: const TextStyle(
                           fontSize: 13.5,
                           color: AppColors.textSecondary,

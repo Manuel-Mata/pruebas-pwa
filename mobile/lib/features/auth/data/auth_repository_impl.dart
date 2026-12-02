@@ -9,7 +9,7 @@ class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl(this.remote, this.store);
 
   @override
-  Future<void> login(String correo, String password) =>
+  Future<String> login(String correo, String password) =>
       remote.login(correo, password);
 
   @override

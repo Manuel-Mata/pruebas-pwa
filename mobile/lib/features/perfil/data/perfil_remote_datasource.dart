@@ -21,4 +21,26 @@ class PerfilRemoteDataSource {
       'passwordNueva': passwordNueva,
     });
   }
+
+  Future<bool> totpHabilitado() async {
+    final res = await dio.get('/auth/totp/estado');
+    final data = res.data;
+    final datos = (data is Map && data['datos'] != null) ? data['datos'] : data;
+    return datos is Map && datos['habilitado'] == true;
+  }
+
+  /// Devuelve {secreto, otpauthUri}.
+  Future<Map<String, String>> totpIniciar() async {
+    final res = await dio.post('/auth/totp/setup');
+    final data = res.data;
+    final datos = (data is Map && data['datos'] != null) ? data['datos'] : data;
+    return {
+      'secreto': '${datos['secreto']}',
+      'otpauthUri': '${datos['otpauthUri']}',
+    };
+  }
+
+  Future<void> totpConfirmar(String accion, String codigo) async {
+    await dio.post('/auth/totp/$accion', data: {'codigo': codigo});
+  }
 }

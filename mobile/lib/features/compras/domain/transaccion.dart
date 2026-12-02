@@ -12,6 +12,8 @@ class Transaccion {
   final String? referenciaPago;
   final int? idServicio;
   final int? idProducto;
+  final String? leyenda;
+  final bool? ticketEnviado;
 
   const Transaccion({
     required this.id,
@@ -27,6 +29,8 @@ class Transaccion {
     this.referenciaPago,
     this.idServicio,
     this.idProducto,
+    this.leyenda,
+    this.ticketEnviado,
   });
 
   bool get exitosa => estado == 'EXITOSA';
@@ -47,6 +51,8 @@ class Transaccion {
       referenciaPago: j['referenciaPago'],
       idServicio: j['idServicio'],
       idProducto: j['idProducto'],
+      leyenda: j['leyenda'],
+      ticketEnviado: j['ticketEnviado'] is bool ? j['ticketEnviado'] : null,
     );
   }
 }
