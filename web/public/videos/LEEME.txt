@@ -1,0 +1,16 @@
+Coloca aquí el clip de video de fondo (gratuito, de Mixkit u otro banco libre de derechos):
+
+  fondo-gestopago.mp4
+
+Opcional: una imagen de respaldo/poster con el mismo nombre:
+
+  fondo-gestopago-poster.jpg
+
+Recomendaciones para elegir el clip en Mixkit (https://mixkit.co/free-stock-video/):
+- Busca algo abstracto y suave: ondas de luz, partículas, gradientes en movimiento,
+  o un timelapse urbano desenfocado. Evita clips con texto, logos o personas en primer plano.
+- Duración corta (10-20s) para que el loop sea natural y el archivo pese poco (idealmente < 8 MB).
+- Formato MP4, resolución 1280x720 o similar (no hace falta 4K, solo pesa más).
+
+Si el archivo no está presente, la interfaz usa automáticamente un fondo con gradiente
+como respaldo (no se rompe nada).

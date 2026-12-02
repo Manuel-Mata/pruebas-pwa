@@ -7,6 +7,7 @@ const REGEX_TELEFONO = /^\d{10}$/;
 const REGEX_CP = /^\d{5}$/;
 const REGEX_CORREO = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
 const REGEX_TEXTO_LIBRE = /^[\p{L}\p{N}][\p{L}\p{N} .,#°'/&()-]*$/u;
+const REGEX_NUMERO_EXTERIOR = /^(S\/N|[Ss]\/[Nn]|\d+[A-Za-z]{0,3}(-\d+[A-Za-z]{0,3})?)$/;
 
 export function contarPalabras(texto) {
   if (!texto || !texto.trim()) return 0;
@@ -76,6 +77,16 @@ export function validarTextoLibre(valor, etiqueta, max = 100, obligatorio = true
   if (valor.length > max) return `${etiqueta} debe tener máximo ${max} caracteres.`;
   if (!REGEX_TEXTO_LIBRE.test(valor)) {
     return `${etiqueta} contiene caracteres no permitidos.`;
+  }
+  return '';
+}
+
+export function validarNumeroExterior(valor, obligatorio = true) {
+  if (!valor || !valor.trim()) return obligatorio ? 'El número exterior es obligatorio.' : '';
+  const limpio = valor.trim();
+  if (limpio.length > 20) return 'El número exterior debe tener máximo 20 caracteres.';
+  if (!REGEX_NUMERO_EXTERIOR.test(limpio)) {
+    return 'El número exterior debe ser numérico (ej. 123, 45-B) o "S/N".';
   }
   return '';
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import authApi, { extraerMensajeError } from '../api/authApi';
 import PasswordChecklist from '../components/PasswordChecklist';
+import { IconEye, IconEyeOff } from '../components/Icons';
 import { evaluarPassword } from '../utils/validators';
 
 export default function Perfil() {
@@ -216,7 +217,7 @@ export default function Perfil() {
                   className="input-icon-right"
                   onClick={() => setMostrarPwd((v) => !v)}
                 >
-                  {mostrarPwd ? '🙈' : '👁'}
+                  {mostrarPwd ? <IconEyeOff size={16} /> : <IconEye size={16} />}
                 </button>
               </div>
             </div>

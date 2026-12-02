@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 
 function formatearFecha(iso) {
-  if (!iso) return new Date().toLocaleString('es-MX');
+  if (!iso) return null;
   return new Date(iso).toLocaleString('es-MX', {
     dateStyle: 'medium',
     timeStyle: 'medium',
@@ -26,8 +26,8 @@ export function descargarTicketPdf(tx) {
   };
   const estadoLegible = etiquetasEstado[tx.estado] || tx.estado || 'Procesada';
 
-  // Encabezado índigo GestoPago
-  doc.setFillColor(91, 84, 232);
+  // Encabezado azul GestoPago
+  doc.setFillColor(37, 99, 235);
   doc.rect(0, 0, 148, 28, 'F');
 
   doc.setTextColor(255, 255, 255);
@@ -65,7 +65,10 @@ export function descargarTicketPdf(tx) {
     ['Referencia / Teléfono:', tx.referenciaPago || '—'],
     ['Código de rastreo:', tx.upc || '—'],
     ['Autorización proveedor:', tx.numAutorizacion || tx.idTxGestoPago || 'N/A'],
-    ['Fecha y hora:', formatearFecha(tx.fechaSolicitud)],
+    [
+      tx.fechaSolicitud ? 'Fecha y hora (servidor):' : 'Fecha y hora (registrada localmente):',
+      formatearFecha(tx.fechaSolicitud) || formatearFecha(tx._fechaLocal) || new Date().toLocaleString('es-MX'),
+    ],
   ];
 
   let y = 63;
@@ -99,9 +102,13 @@ export function descargarTicketPdf(tx) {
   const lineasMotivo = doc.splitTextToSize(motivo, 120);
   doc.text(lineasMotivo, 14, y);
 
-  doc.setFontSize(8);
+  doc.setFontSize(7.5);
   doc.setTextColor(140, 150, 160);
-  doc.text('Conserva este comprobante para cualquier aclaración.', 14, 198);
+  const leyendaLegal = doc.splitTextToSize(
+    'Este comprobante es constancia valida de tu pago. El folio es unico e irrepetible y queda registrado en tu historial.',
+    120
+  );
+  doc.text(leyendaLegal, 14, 192);
 
   const archivo = `ticket-gestopago-${tx.upc || tx.id || Date.now()}.pdf`;
   doc.save(archivo);

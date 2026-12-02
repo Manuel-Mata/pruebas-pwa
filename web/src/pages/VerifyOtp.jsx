@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { IconCheck, IconInfo, IconChevronLeft } from '../components/Icons';
 
 export default function VerifyOtp() {
   const { pendingEmail, canResendOtp, resendOtp, verifyOtp } = useAuth();
@@ -46,7 +47,7 @@ export default function VerifyOtp() {
     setLoading(true);
     try {
       await verifyOtp(correo, codigo);
-      navigate('/catalogo', { replace: true });
+      navigate('/inicio', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -125,7 +126,7 @@ export default function VerifyOtp() {
               }`}
               style={{ color: codigo.length === 6 ? 'var(--success)' : 'var(--text-muted)' }}
             >
-              <span>{codigo.length === 6 ? '✓' : 'ℹ'}</span>
+              <span>{codigo.length === 6 ? <IconCheck size={14} /> : <IconInfo size={14} />}</span>
               <span>
                 {codigo.length === 6
                   ? 'Código de 6 dígitos completo.'
@@ -161,8 +162,8 @@ export default function VerifyOtp() {
         )}
 
         <div style={{ marginTop: '18px', textAlign: 'center', fontSize: '0.86rem' }}>
-          <Link to="/login" style={{ color: 'var(--primary)', fontWeight: 700 }}>
-            ← Volver a iniciar sesión
+          <Link to="/login" style={{ color: 'var(--primary)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <IconChevronLeft size={14} /> Volver a iniciar sesión
           </Link>
         </div>
       </div>
