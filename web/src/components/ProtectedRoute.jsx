@@ -16,7 +16,7 @@ export default function ProtectedRoute({ children, requireAdmin = false }) {
   }
 
   if (requireAdmin && !user?.isAdmin) {
-    return <Navigate to="/catalogo" replace />;
+    return <Navigate to="/inicio" replace />;
   }
 
   return children;

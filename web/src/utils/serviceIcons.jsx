@@ -1,6 +1,6 @@
 // Set curado local de íconos vectoriales y colores por servicio / categoría (§12 y §15.3)
 
-function detectarCategoria(servicio = '', tipoFront = 1) {
+export function detectarCategoria(servicio = '', tipoFront = 1) {
   const s = (servicio || '').toUpperCase();
 
   if (s.includes('CFE') || s.includes('LUZ') || s.includes('ELECTR')) {

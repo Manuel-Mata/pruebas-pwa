@@ -6,6 +6,7 @@ import Admin from './pages/Admin';
 import Catalogo from './pages/Catalogo';
 import Comprar from './pages/Comprar';
 import Historial from './pages/Historial';
+import Inicio from './pages/Inicio';
 import Login from './pages/Login';
 import Perfil from './pages/Perfil';
 import Registro from './pages/Registro';
@@ -38,6 +39,7 @@ export default function App() {
               </ProtectedRoute>
             }
           >
+            <Route path="/inicio" element={<Inicio />} />
             <Route path="/catalogo" element={<Catalogo />} />
             <Route path="/comprar/:id" element={<Comprar />} />
             <Route path="/historial" element={<Historial />} />
@@ -52,7 +54,7 @@ export default function App() {
             />
           </Route>
 
-          <Route path="*" element={<Navigate to="/catalogo" replace />} />
+          <Route path="*" element={<Navigate to="/inicio" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
