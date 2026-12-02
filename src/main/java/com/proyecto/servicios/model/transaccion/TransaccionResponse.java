@@ -27,4 +27,16 @@ public class TransaccionResponse {
     private String referenciaPago;
     private Integer idServicio;
     private Integer idProducto;
+    /** Leyenda del producto definida en el catálogo de GestoPago (puede ser null). */
+    private String leyenda;
+    /** true si el comprobante se envió por correo al cliente. */
+    private Boolean ticketEnviado;
+
+    public TransaccionResponse(Long id, String upc, EstadoTransaccion estado, BigDecimal monto,
+                               String idTxGestoPago, String numAutorizacion, String mensaje,
+                               LocalDateTime fechaSolicitud, String productoNombre, String servicioNombre,
+                               String referenciaPago, Integer idServicio, Integer idProducto) {
+        this(id, upc, estado, monto, idTxGestoPago, numAutorizacion, mensaje, fechaSolicitud,
+                productoNombre, servicioNombre, referenciaPago, idServicio, idProducto, null, null);
+    }
 }

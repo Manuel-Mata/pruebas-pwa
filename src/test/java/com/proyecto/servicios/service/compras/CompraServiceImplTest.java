@@ -34,13 +34,18 @@ class CompraServiceImplTest {
     private TransaccionRepository transaccionRepository;
     @Mock
     private UsuarioRepository usuarioRepository;
+    @Mock
+    private com.proyecto.servicios.repositorys.mongo.CatalogoSnapshotRepository catalogoSnapshotRepository;
+    @Mock
+    private com.proyecto.servicios.service.clientes.EmailService emailService;
 
     private CompraServiceImpl compraService;
 
     @BeforeEach
     void setUp() {
         compraService = new CompraServiceImpl(
-                transaccionService, persistenciaService, transaccionRepository, usuarioRepository);
+                transaccionService, persistenciaService, transaccionRepository, usuarioRepository,
+                catalogoSnapshotRepository, emailService);
     }
 
     @Test

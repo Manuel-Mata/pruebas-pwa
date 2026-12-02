@@ -28,6 +28,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final OtpService otpService;
     private final EmailService emailService;
+    private final TotpService totpService;
     
     @Value("${auth.max-intentos:3}")
     private int maxIntentos;
@@ -78,14 +79,24 @@ public class AuthService {
             }
         }
 
-        // Generar y enviar OTP
+        OtpRequeridoResponse respuesta = new OtpRequeridoResponse();
+        respuesta.setCodigo(200);
+        respuesta.setRequiere2fa(true);
+
+        if (Boolean.TRUE.equals(usuario.getTotpHabilitado())) {
+            // 2FA con Google Authenticator: no se envía correo, el código vive en la app del usuario.
+            respuesta.setMetodo("TOTP");
+            respuesta.setMensaje("Ingresa el código de tu app Google Authenticator.");
+            log.info("Se requiere código TOTP. usuarioId={}", usuario.getId());
+            return respuesta;
+        }
+
+        // Generar y enviar OTP por correo
         String codigo = otpService.generarYGuardar(usuario.getId());
         emailService.enviarOtp(usuario.getCorreo(), codigo);
 
-        OtpRequeridoResponse respuesta = new OtpRequeridoResponse();
-        respuesta.setCodigo(200);
+        respuesta.setMetodo("EMAIL");
         respuesta.setMensaje("Código de verificación enviado a tu correo.");
-        respuesta.setRequiere2fa(true);
         log.info("OTP enviado. usuarioId={}", usuario.getId());
         return respuesta;
     }
@@ -99,8 +110,23 @@ public class AuthService {
             throw new UsuarioInactivoException();
         }
 
-        // Valida el OTP (lanza excepción si falla)
-        otpService.validar(usuario.getId(), codigoIngresado);
+        if (Boolean.TRUE.equals(usuario.getTotpHabilitado())) {
+            // Valida el código de Google Authenticator
+            if (!totpService.verificar(usuario.getTotpSecret(), codigoIngresado)) {
+                usuario.setIntentosFallidos(usuario.getIntentosFallidos() + 1);
+                if (usuario.getIntentosFallidos() >= maxIntentos) {
+                    usuario.setActivo(false);
+                    usuarioRepository.save(usuario);
+                    log.warn("Cuenta bloqueada por códigos TOTP incorrectos. usuarioId={}", usuario.getId());
+                    throw new CuentaBloqueadaException();
+                }
+                usuarioRepository.save(usuario);
+                throw new com.proyecto.servicios.exception.onboarding.OtpInvalidoException();
+            }
+        } else {
+            // Valida el OTP del correo (lanza excepción si falla)
+            otpService.validar(usuario.getId(), codigoIngresado);
+        }
 
         // Fase 4: generar el token UNA vez y registrarlo como el único activo
         String token = jwtService.generar(usuario);

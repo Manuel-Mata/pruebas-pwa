@@ -51,6 +51,13 @@ public class Usuario {
     @Column(name = "token_activo", columnDefinition = "TEXT")
     private String tokenActivo;
 
+    @Column(name = "totp_secret", length = 64)
+    private String totpSecret;
+
+    @Builder.Default
+    @Column(name = "totp_habilitado", nullable = false)
+    private Boolean totpHabilitado = false;
+
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(name = "rol", nullable = false, length = 20)

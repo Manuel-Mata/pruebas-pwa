@@ -24,7 +24,7 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<GenericResponse<OtpRequeridoResponse>> login(@Valid @RequestBody LoginRequest request) {
         OtpRequeridoResponse response = authService.login(request);
-        return ResponseEntity.ok(GenericResponse.exito("Código de verificación enviado a tu correo.", response));
+        return ResponseEntity.ok(GenericResponse.exito(response.getMensaje(), response));
     }
 
     @PostMapping("/verify-otp")
