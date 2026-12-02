@@ -32,5 +32,31 @@ ServiceStyle estiloServicio(String servicio) {
   if (s.contains('peaje') || s.contains('tag') || s.contains('iave')) {
     return const ServiceStyle(Icons.directions_car, Color(0xFF059669));
   }
-  return const ServiceStyle(Icons.receipt_long, Color(0xFF5B54E8));
+  return const ServiceStyle(Icons.receipt_long, Color(0xFF0369A1));
+}
+
+/// Categoría legible del servicio (mismos grupos que estiloServicio).
+String categoriaServicio(String servicio) {
+  final s = servicio.toLowerCase();
+  if (s.contains('telcel') || s.contains('movistar') || s.contains('at&t') ||
+      s.contains('telefon') || s.contains('celular') || s.contains('recarga')) {
+    return 'Recargas';
+  }
+  if (s.contains('cfe') || s.contains('luz') || s.contains('energ')) {
+    return 'Energía';
+  }
+  if (s.contains('agua')) return 'Agua';
+  if (s.contains('gas')) return 'Gas';
+  if (s.contains('internet') || s.contains('tv') || s.contains('cable') ||
+      s.contains('izzi') || s.contains('totalplay') || s.contains('megacable')) {
+    return 'Internet y TV';
+  }
+  if (s.contains('netflix') || s.contains('spotify') || s.contains('entreten') ||
+      s.contains('streaming') || s.contains('xbox') || s.contains('playstation')) {
+    return 'Entretenimiento';
+  }
+  if (s.contains('peaje') || s.contains('tag') || s.contains('iave')) {
+    return 'Telepeaje';
+  }
+  return 'Otros';
 }

@@ -3,17 +3,18 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  static const Color primary = Color(0xFF5B54E8);
-  static const Color primaryDark = Color(0xFF4842C9);
-  static const Color primarySoft = Color(0xFFEEF2FF);
+  static const Color primary = Color(0xFF2563EB);
+  static const Color primaryDark = Color(0xFF1D4ED8);
+  static const Color primarySoft = Color(0xFFDBEAFE);
+  static const Color accent = Color(0xFF0EA5E9);
 
-  static const Color background = Color(0xFFF8FAFC);
+  static const Color background = Color(0xFFF1F6FC);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceMuted = Color(0xFFF1F5F9);
+  static const Color surfaceMuted = Color(0xFFF6F9FD);
 
-  static const Color textPrimary = Color(0xFF0F172A);
-  static const Color textSecondary = Color(0xFF64748B);
-  static const Color border = Color(0xFFD7DDE3);
+  static const Color textPrimary = Color(0xFF141C2B);
+  static const Color textSecondary = Color(0xFF5B6B82);
+  static const Color border = Color(0xFFD7E1EE);
 
   static const Color success = Color(0xFF10B981);
   static const Color successSoft = Color(0xFFECFDF5);

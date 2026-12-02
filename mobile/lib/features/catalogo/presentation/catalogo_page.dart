@@ -16,11 +16,78 @@ class CatalogoPage extends ConsumerStatefulWidget {
 class _CatalogoPageState extends ConsumerState<CatalogoPage> {
   final _busquedaCtrl = TextEditingController();
   String _busqueda = '';
+  String? _categoria;
+  String _rango = 'any';
+
+  static const _rangos = <String, String>{
+    'any': 'Cualquier precio',
+    '0-50': 'Hasta \$50',
+    '50-150': '\$50 a \$150',
+    '150-500': '\$150 a \$500',
+    '500+': 'Más de \$500',
+    'variable': 'Importe variable',
+  };
+
+  static bool _enRango(double precio, String id) {
+    final variable = precio == 0;
+    switch (id) {
+      case 'variable':
+        return variable;
+      case '0-50':
+        return !variable && precio <= 50;
+      case '50-150':
+        return !variable && precio > 50 && precio <= 150;
+      case '150-500':
+        return !variable && precio > 150 && precio <= 500;
+      case '500+':
+        return !variable && precio > 500;
+      default:
+        return true;
+    }
+  }
+
+  bool get _hayFiltros =>
+      _categoria != null || _rango != 'any' || _busqueda.isNotEmpty;
+
+  void _limpiarFiltros() {
+    _busquedaCtrl.clear();
+    setState(() {
+      _busqueda = '';
+      _categoria = null;
+      _rango = 'any';
+    });
+  }
 
   @override
   void dispose() {
     _busquedaCtrl.dispose();
     super.dispose();
+  }
+
+  Widget _sinResultados() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.search_off_rounded,
+              size: 48, color: AppColors.textSecondary),
+          SizedBox(height: 8),
+          Text(
+            'Sin resultados',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          SizedBox(height: 4),
+          Text(
+            'Prueba con otros filtros o limpia la búsqueda.',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -77,44 +144,127 @@ class _CatalogoPageState extends ConsumerState<CatalogoPage> {
               ),
             ),
             data: (productos) {
-              final filtrados = productos
-                  .where((p) =>
-                      p.producto.toLowerCase().contains(_busqueda) ||
-                      p.servicio.toLowerCase().contains(_busqueda))
-                  .toList();
-              if (filtrados.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.search_off_rounded,
-                          size: 48, color: AppColors.textSecondary),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Sin resultados',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+              final conteoCat = <String, int>{};
+              for (final p in productos) {
+                final cat = categoriaServicio(p.servicio);
+                conteoCat[cat] = (conteoCat[cat] ?? 0) + 1;
+              }
+              final categorias = conteoCat.keys.toList()
+                ..sort((a, b) => conteoCat[b]!.compareTo(conteoCat[a]!));
+
+              final filtrados = productos.where((p) {
+                if (_categoria != null &&
+                    categoriaServicio(p.servicio) != _categoria) {
+                  return false;
+                }
+                if (!_enRango(p.precio, _rango)) return false;
+                if (_busqueda.isEmpty) return true;
+                return p.producto.toLowerCase().contains(_busqueda) ||
+                    p.servicio.toLowerCase().contains(_busqueda) ||
+                    '${p.idProducto}'.contains(_busqueda);
+              }).toList();
+              final barraFiltros = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text('Todos (${productos.length})'),
+                            selected: _categoria == null,
+                            onSelected: (_) =>
+                                setState(() => _categoria = null),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Intenta con otro nombre o servicio.',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ],
+                        for (final cat in categorias)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text('$cat (${conteoCat[cat]})'),
+                              selected: _categoria == cat,
+                              onSelected: (s) =>
+                                  setState(() => _categoria = s ? cat : null),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
+                  SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      children: [
+                        for (final e in _rangos.entries)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: FilterChip(
+                              avatar: e.key == 'any'
+                                  ? null
+                                  : const Icon(Icons.payments_outlined,
+                                      size: 16),
+                              label: Text(e.value),
+                              selected: _rango == e.key,
+                              onSelected: (_) =>
+                                  setState(() => _rango = e.key),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${filtrados.length} de ${productos.length} servicios',
+                            style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textSecondary),
+                          ),
+                        ),
+                        if (_hayFiltros)
+                          TextButton.icon(
+                            onPressed: _limpiarFiltros,
+                            icon: const Icon(Icons.filter_alt_off_outlined,
+                                size: 16),
+                            label: const Text('Limpiar filtros'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+              if (filtrados.isEmpty) {
+                return Column(
+                  children: [
+                    barraFiltros,
+                    Expanded(child: _sinResultados()),
+                  ],
                 );
               }
-              return RefreshIndicator(
-                onRefresh: () => ref.refresh(catalogoProvider.future),
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  itemCount: filtrados.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => _ProductoCard(producto: filtrados[i]),
-                ),
+              return Column(
+                children: [
+                  barraFiltros,
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: () => ref.refresh(catalogoProvider.future),
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        itemCount: filtrados.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, i) =>
+                            _ProductoCard(producto: filtrados[i]),
+                      ),
+                    ),
+                  ),
+                ],
               );
             },
           ),

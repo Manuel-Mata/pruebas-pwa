@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +26,26 @@ class _UpperCaseFormatter extends TextInputFormatter {
   }
 }
 
+enum _CorreoEstado { idle, checking, available, taken, error }
+
+const List<String> _tituloPorPaso = [
+  'Datos personales',
+  'Identificación oficial',
+  'Contacto',
+  'Información laboral',
+  'Domicilio',
+  'Credenciales de acceso',
+];
+
+const Map<int, List<String>> _camposPorPaso = {
+  0: ['nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'fechaNacimiento'],
+  1: ['curp', 'rfc'],
+  2: ['correo', 'telefonoMovil', 'telefonoAlterno'],
+  3: ['ocupacionId', 'puestoId', 'rangoSalarialId', 'empresa'],
+  4: ['cp', 'colonia', 'calle', 'numeroExterior', 'numeroInterior'],
+  5: [],
+};
+
 class RegistroPage extends ConsumerStatefulWidget {
   const RegistroPage({super.key});
 
@@ -32,6 +54,10 @@ class RegistroPage extends ConsumerStatefulWidget {
 }
 
 class _RegistroPageState extends ConsumerState<RegistroPage> {
+  // Paso actual del wizard (0..5)
+  int _pasoActual = 0;
+  bool _mostrarErroresPaso = false;
+
   // 1. Datos personales
   final _nombre = TextEditingController();
   final _segundoNombre = TextEditingController();
@@ -50,6 +76,10 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
   final _correo = TextEditingController();
   final _telMovil = TextEditingController();
   final _telAlterno = TextEditingController();
+  _CorreoEstado _correoEstado = _CorreoEstado.idle;
+  String? _correoCheckMensaje;
+  Timer? _correoCheckTimer;
+  int _correoCheckSeq = 0;
 
   // 4. Información laboral
   List<OpcionCatalogo> _ocupaciones = const [];
@@ -94,6 +124,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
 
   @override
   void dispose() {
+    _correoCheckTimer?.cancel();
     _nombre.dispose();
     _segundoNombre.dispose();
     _apellidoPaterno.dispose();
@@ -147,6 +178,42 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         _cargandoCatalogos = false;
         _errorCatalogos =
             'No se pudieron cargar los catálogos laborales. Revisa tu conexión.';
+      });
+    }
+  }
+
+  void _onCambioCorreo(String valor) {
+    setState(() {
+      _limpiarErrorServidor('correo');
+      _correoEstado = _CorreoEstado.idle;
+      _correoCheckMensaje = null;
+    });
+    _correoCheckTimer?.cancel();
+    final limpio = valor.trim();
+    if (limpio.isEmpty || Validadores.correo(limpio) != null) return;
+    _correoCheckTimer =
+        Timer(const Duration(milliseconds: 500), () => _verificarCorreo(limpio));
+  }
+
+  Future<void> _verificarCorreo(String correo) async {
+    final seq = ++_correoCheckSeq;
+    setState(() => _correoEstado = _CorreoEstado.checking);
+    try {
+      final disponible =
+          await ref.read(registroDataSourceProvider).correoDisponible(correo);
+      if (!mounted || seq != _correoCheckSeq) return;
+      setState(() {
+        _correoEstado =
+            disponible ? _CorreoEstado.available : _CorreoEstado.taken;
+        _correoCheckMensaje = disponible
+            ? 'El correo está disponible.'
+            : 'Este correo ya está registrado.';
+      });
+    } catch (_) {
+      if (!mounted || seq != _correoCheckSeq) return;
+      setState(() {
+        _correoEstado = _CorreoEstado.error;
+        _correoCheckMensaje = 'No se pudo verificar el correo. Reintenta.';
       });
     }
   }
@@ -219,7 +286,7 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
 
   String? _errorCampo(String campo, String? errorCliente, String valorActual) {
     if (_erroresServidor[campo] != null) return _erroresServidor[campo];
-    if (valorActual.isEmpty) return null;
+    if (valorActual.isEmpty) return _mostrarErroresPaso ? errorCliente : null;
     return errorCliente;
   }
 
@@ -261,14 +328,62 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
     };
   }
 
-  Future<void> _registrar() async {
+  bool _pasoValido(int indice) {
     final errores = _evaluarErroresCliente();
-    final pwdEval =
-        Validadores.evaluarPassword(_password.text, _confirmPassword.text);
-    final hayErrores =
-        errores.values.any((e) => e != null) || !pwdEval.allValid;
-    if (hayErrores) return;
+    bool sinErrores(List<String> campos) =>
+        campos.every((k) => errores[k] == null);
+    switch (indice) {
+      case 0:
+        return sinErrores(_camposPorPaso[0]!);
+      case 1:
+        return sinErrores(_camposPorPaso[1]!);
+      case 2:
+        if (_correoEstado == _CorreoEstado.checking ||
+            _correoEstado == _CorreoEstado.taken) {
+          return false;
+        }
+        return sinErrores(_camposPorPaso[2]!);
+      case 3:
+        if (_cargandoCatalogos || _errorCatalogos != null) return false;
+        return sinErrores(_camposPorPaso[3]!);
+      case 4:
+        return sinErrores(_camposPorPaso[4]!);
+      case 5:
+        final pwdEval =
+            Validadores.evaluarPassword(_password.text, _confirmPassword.text);
+        return pwdEval.allValid;
+      default:
+        return false;
+    }
+  }
 
+  void _siguientePaso() {
+    if (_pasoValido(_pasoActual)) {
+      setState(() {
+        _mostrarErroresPaso = false;
+        _pasoActual += 1;
+      });
+    } else {
+      setState(() => _mostrarErroresPaso = true);
+    }
+  }
+
+  void _pasoAnterior() {
+    setState(() {
+      _mostrarErroresPaso = false;
+      _pasoActual -= 1;
+    });
+  }
+
+  Future<void> _intentarRegistrar() async {
+    if (!_pasoValido(5)) {
+      setState(() => _mostrarErroresPaso = true);
+      return;
+    }
+    await _registrar();
+  }
+
+  Future<void> _registrar() async {
     setState(() {
       _enviando = true;
       _errorGlobal = null;
@@ -328,6 +443,13 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
         _erroresServidor = Map<String, String>.from(mapa);
         _errorGlobal = mensajeDeError(e);
       });
+      final entradaConError = _camposPorPaso.entries.firstWhere(
+        (en) => en.value.any(mapa.containsKey),
+        orElse: () => const MapEntry(-1, []),
+      );
+      if (entradaConError.key != -1 && entradaConError.key != _pasoActual) {
+        setState(() => _pasoActual = entradaConError.key);
+      }
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
@@ -377,13 +499,635 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
     );
   }
 
+  Widget _progresoPaso() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Paso ${_pasoActual + 1} de ${_tituloPorPaso.length}',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            Text(
+              _tituloPorPaso[_pasoActual],
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: (_pasoActual + 1) / _tituloPorPaso.length,
+            minHeight: 8,
+            backgroundColor: AppColors.border,
+            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _construirPasoActual(Map<String, String?> errores) {
+    switch (_pasoActual) {
+      case 0:
+        return _pasoPersonal(errores);
+      case 1:
+        return _pasoIdentificacion(errores);
+      case 2:
+        return _pasoContacto(errores);
+      case 3:
+        return _pasoLaboral(errores);
+      case 4:
+        return _pasoDomicilio(errores);
+      default:
+        return _pasoAcceso();
+    }
+  }
+
+  Widget _pasoPersonal(Map<String, String?> errores) {
+    return _seccionCard(
+      numero: '1',
+      titulo: 'Datos personales',
+      icono: Icons.person_outline,
+      children: [
+        TextFormField(
+          controller: _nombre,
+          textCapitalization: TextCapitalization.words,
+          onChanged: (_) => setState(() => _limpiarErrorServidor('nombre')),
+          decoration: InputDecoration(
+            labelText: 'Primer nombre *',
+            hintText: 'Ej. María',
+            errorText:
+                _errorCampo('nombre', errores['nombre'], _nombre.text),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _segundoNombre,
+          textCapitalization: TextCapitalization.words,
+          onChanged: (_) =>
+              setState(() => _limpiarErrorServidor('segundoNombre')),
+          decoration: InputDecoration(
+            labelText: 'Segundo nombre (opcional)',
+            hintText: 'Opcional',
+            errorText: _errorCampo('segundoNombre',
+                errores['segundoNombre'], _segundoNombre.text),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _apellidoPaterno,
+          textCapitalization: TextCapitalization.words,
+          onChanged: (_) =>
+              setState(() => _limpiarErrorServidor('apellidoPaterno')),
+          decoration: InputDecoration(
+            labelText: 'Apellido paterno *',
+            hintText: 'Ej. González',
+            errorText: _errorCampo('apellidoPaterno',
+                errores['apellidoPaterno'], _apellidoPaterno.text),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _apellidoMaterno,
+          textCapitalization: TextCapitalization.words,
+          onChanged: (_) =>
+              setState(() => _limpiarErrorServidor('apellidoMaterno')),
+          decoration: InputDecoration(
+            labelText: 'Apellido materno *',
+            hintText: 'Ej. López',
+            errorText: _errorCampo('apellidoMaterno',
+                errores['apellidoMaterno'], _apellidoMaterno.text),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _fechaNacCtrl,
+          readOnly: true,
+          onTap: _seleccionarFecha,
+          decoration: InputDecoration(
+            labelText: 'Fecha de nacimiento * (Mayor de 18 años)',
+            hintText: 'AAAA-MM-DD',
+            suffixIcon: const Icon(Icons.calendar_today_outlined),
+            errorText: _errorCampo('fechaNacimiento',
+                errores['fechaNacimiento'], _fechaNacCtrl.text),
+          ),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _sexo,
+          decoration: const InputDecoration(labelText: 'Sexo *'),
+          items: const [
+            DropdownMenuItem(value: 'HOMBRE', child: Text('Hombre (H)')),
+            DropdownMenuItem(value: 'MUJER', child: Text('Mujer (M)')),
+          ],
+          onChanged: (v) {
+            if (v != null) setState(() => _sexo = v);
+          },
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _estadoCivil,
+          decoration: const InputDecoration(labelText: 'Estado civil *'),
+          items: const [
+            DropdownMenuItem(value: 'SOLTERO', child: Text('Soltero(a)')),
+            DropdownMenuItem(value: 'CASADO', child: Text('Casado(a)')),
+            DropdownMenuItem(
+                value: 'DIVORCIADO', child: Text('Divorciado(a)')),
+            DropdownMenuItem(value: 'VIUDO', child: Text('Viudo(a)')),
+            DropdownMenuItem(value: 'UNION_LIBRE', child: Text('Unión libre')),
+          ],
+          onChanged: (v) {
+            if (v != null) setState(() => _estadoCivil = v);
+          },
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _nacionalidad,
+          decoration: const InputDecoration(labelText: 'Nacionalidad *'),
+          items: const [
+            DropdownMenuItem(value: 'MEXICANA', child: Text('Mexicana')),
+          ],
+          onChanged: (v) {
+            if (v != null) setState(() => _nacionalidad = v);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _pasoIdentificacion(Map<String, String?> errores) {
+    return _seccionCard(
+      numero: '2',
+      titulo: 'Identificación oficial',
+      icono: Icons.badge_outlined,
+      children: [
+        TextFormField(
+          controller: _curp,
+          inputFormatters: [
+            _UpperCaseFormatter(),
+            LengthLimitingTextInputFormatter(18),
+          ],
+          onChanged: (_) => setState(() => _limpiarErrorServidor('curp')),
+          decoration: InputDecoration(
+            labelText: 'CURP (18 caracteres) *',
+            hintText: 'AAAA000000HDFRRR00',
+            counterText: '${_curp.text.length}/18',
+            errorText: _errorCampo('curp', errores['curp'], _curp.text),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _rfc,
+          inputFormatters: [
+            _UpperCaseFormatter(),
+            LengthLimitingTextInputFormatter(13),
+          ],
+          onChanged: (_) => setState(() => _limpiarErrorServidor('rfc')),
+          decoration: InputDecoration(
+            labelText: 'RFC (12 o 13 caracteres) *',
+            hintText: 'AAAA000000XXX',
+            counterText: '${_rfc.text.length}/13',
+            errorText: _errorCampo('rfc', errores['rfc'], _rfc.text),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pasoContacto(Map<String, String?> errores) {
+    Color colorEstadoCorreo() {
+      switch (_correoEstado) {
+        case _CorreoEstado.available:
+          return AppColors.success;
+        case _CorreoEstado.taken:
+        case _CorreoEstado.error:
+          return AppColors.error;
+        default:
+          return AppColors.textSecondary;
+      }
+    }
+
+    return _seccionCard(
+      numero: '3',
+      titulo: 'Contacto',
+      icono: Icons.contact_mail_outlined,
+      children: [
+        TextFormField(
+          controller: _correo,
+          keyboardType: TextInputType.emailAddress,
+          inputFormatters: [LengthLimitingTextInputFormatter(100)],
+          onChanged: _onCambioCorreo,
+          decoration: InputDecoration(
+            labelText: 'Correo electrónico *',
+            hintText: 'correo@ejemplo.com',
+            errorText:
+                _errorCampo('correo', errores['correo'], _correo.text),
+            suffixIcon: _correoEstado == _CorreoEstado.checking
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : _correoEstado == _CorreoEstado.available
+                    ? const Icon(Icons.check_circle_outline,
+                        color: AppColors.success)
+                    : (_correoEstado == _CorreoEstado.taken ||
+                            _correoEstado == _CorreoEstado.error)
+                        ? const Icon(Icons.error_outline,
+                            color: AppColors.error)
+                        : null,
+          ),
+        ),
+        if (_correoCheckMensaje != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            _correoCheckMensaje!,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: colorEstadoCorreo(),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _telMovil,
+          keyboardType: TextInputType.phone,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(10),
+          ],
+          onChanged: (_) =>
+              setState(() => _limpiarErrorServidor('telefonoMovil')),
+          decoration: InputDecoration(
+            labelText: 'Teléfono móvil (10 dígitos) *',
+            hintText: '5512345678',
+            counterText: '${_telMovil.text.length}/10',
+            errorText: _errorCampo('telefonoMovil',
+                errores['telefonoMovil'], _telMovil.text),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _telAlterno,
+          keyboardType: TextInputType.phone,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(10),
+          ],
+          onChanged: (_) =>
+              setState(() => _limpiarErrorServidor('telefonoAlterno')),
+          decoration: InputDecoration(
+            labelText: 'Teléfono alterno (opcional)',
+            hintText: 'Opcional 10 dígitos',
+            errorText: _errorCampo('telefonoAlterno',
+                errores['telefonoAlterno'], _telAlterno.text),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pasoLaboral(Map<String, String?> errores) {
+    return _seccionCard(
+      numero: '4',
+      titulo: 'Información laboral',
+      icono: Icons.work_outline,
+      children: [
+        if (_cargandoCatalogos) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          const Text(
+            'Cargando catálogos...',
+            style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+          ),
+        ] else if (_errorCatalogos != null) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.errorSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_errorCatalogos!,
+                    style:
+                        const TextStyle(color: AppColors.error, fontSize: 13)),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _cargarCatalogos,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Reintentar'),
+                ),
+              ],
+            ),
+          ),
+        ] else ...[
+          DropdownButtonFormField<int>(
+            initialValue: _ocupacionId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: 'Ocupación *',
+              errorText: _erroresServidor['ocupacionId'],
+            ),
+            items: _ocupaciones
+                .map((o) => DropdownMenuItem(value: o.id, child: Text(o.nombre)))
+                .toList(),
+            onChanged: (v) => setState(() {
+              _ocupacionId = v;
+              _limpiarErrorServidor('ocupacionId');
+            }),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            initialValue: _puestoId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: 'Puesto *',
+              errorText: _erroresServidor['puestoId'],
+            ),
+            items: _puestos
+                .map((p) => DropdownMenuItem(value: p.id, child: Text(p.nombre)))
+                .toList(),
+            onChanged: (v) => setState(() {
+              _puestoId = v;
+              _limpiarErrorServidor('puestoId');
+            }),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            initialValue: _rangoSalarialId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: 'Rango salarial mensual *',
+              errorText: _erroresServidor['rangoSalarialId'],
+            ),
+            items: _rangos
+                .map((r) => DropdownMenuItem(value: r.id, child: Text(r.etiqueta)))
+                .toList(),
+            onChanged: (v) => setState(() {
+              _rangoSalarialId = v;
+              _limpiarErrorServidor('rangoSalarialId');
+            }),
+          ),
+        ],
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _empresa,
+          inputFormatters: [LengthLimitingTextInputFormatter(100)],
+          onChanged: (_) => setState(() => _limpiarErrorServidor('empresa')),
+          decoration: InputDecoration(
+            labelText: 'Empresa (opcional)',
+            hintText: 'Opcional',
+            errorText:
+                _errorCampo('empresa', errores['empresa'], _empresa.text),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pasoDomicilio(Map<String, String?> errores) {
+    return _seccionCard(
+      numero: '5',
+      titulo: 'Domicilio',
+      icono: Icons.location_on_outlined,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _cp,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(5),
+                ],
+                onChanged: (v) {
+                  setState(() {
+                    _limpiarErrorServidor('cp');
+                    if (v.length < 5) {
+                      _colonias = const [];
+                      _colonia = null;
+                      _municipio.clear();
+                      _estado.clear();
+                      _cpValido = false;
+                      _cpMensaje = null;
+                      _ultimoCpConsultado = '';
+                    }
+                  });
+                  if (v.length == 5) {
+                    _consultarCp(v);
+                  }
+                },
+                decoration: InputDecoration(
+                  labelText: 'Código Postal (5 dígitos) *',
+                  hintText: '06700',
+                  counterText: '${_cp.text.length}/5',
+                  errorText: _errorCampo('cp', errores['cp'], _cp.text),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 112,
+              height: 52,
+              child: OutlinedButton(
+                onPressed: _cpCargando || _cp.text.length != 5
+                    ? null
+                    : () => _consultarCp(_cp.text),
+                child: _cpCargando
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Buscar CP'),
+              ),
+            ),
+          ],
+        ),
+        if (_cpMensaje != null) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: _cpValido ? AppColors.successSoft : AppColors.errorSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _cpValido
+                      ? Icons.check_circle_outline
+                      : Icons.error_outline,
+                  size: 16,
+                  color: _cpValido ? AppColors.success : AppColors.error,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _cpMensaje!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: _cpValido ? AppColors.success : AppColors.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          key: ValueKey('colonia-$_ultimoCpConsultado-${_colonias.length}'),
+          initialValue: _colonias.contains(_colonia) ? _colonia : null,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: 'Colonia *',
+            hintText: _colonias.isEmpty
+                ? 'Ingresa primero un CP válido'
+                : 'Selecciona una colonia',
+            errorText: _erroresServidor['colonia'],
+          ),
+          items: _colonias
+              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+              .toList(),
+          onChanged: _colonias.isEmpty
+              ? null
+              : (v) => setState(() {
+                    _colonia = v;
+                    _limpiarErrorServidor('colonia');
+                  }),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _municipio,
+          readOnly: true,
+          decoration: const InputDecoration(
+            labelText: 'Municipio / Alcaldía',
+            hintText: 'Autocompletado por código postal',
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _estado,
+          readOnly: true,
+          decoration: const InputDecoration(
+            labelText: 'Estado',
+            hintText: 'Autocompletado por código postal',
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _calle,
+          inputFormatters: [LengthLimitingTextInputFormatter(100)],
+          onChanged: (_) => setState(() => _limpiarErrorServidor('calle')),
+          decoration: InputDecoration(
+            labelText: 'Calle *',
+            hintText: 'Av. Insurgentes Sur',
+            errorText: _errorCampo('calle', errores['calle'], _calle.text),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _numExt,
+                inputFormatters: [LengthLimitingTextInputFormatter(20)],
+                onChanged: (_) =>
+                    setState(() => _limpiarErrorServidor('numeroExterior')),
+                decoration: InputDecoration(
+                  labelText: 'Núm. exterior *',
+                  hintText: '123',
+                  errorText: _errorCampo('numeroExterior',
+                      errores['numeroExterior'], _numExt.text),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextFormField(
+                controller: _numInt,
+                inputFormatters: [LengthLimitingTextInputFormatter(20)],
+                onChanged: (_) =>
+                    setState(() => _limpiarErrorServidor('numeroInterior')),
+                decoration: InputDecoration(
+                  labelText: 'Núm. interior',
+                  hintText: 'Opcional',
+                  errorText: _errorCampo('numeroInterior',
+                      errores['numeroInterior'], _numInt.text),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _pasoAcceso() {
+    final pwdEval =
+        Validadores.evaluarPassword(_password.text, _confirmPassword.text);
+    return _seccionCard(
+      numero: '6',
+      titulo: 'Credenciales de acceso',
+      icono: Icons.lock_outline,
+      children: [
+        TextFormField(
+          controller: _password,
+          obscureText: !_verPass,
+          onChanged: (_) => setState(() => _limpiarErrorServidor('password')),
+          decoration: InputDecoration(
+            labelText: 'Contraseña *',
+            errorText: _erroresServidor['password'],
+            suffixIcon: IconButton(
+              icon: Icon(_verPass
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined),
+              onPressed: () => setState(() => _verPass = !_verPass),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _confirmPassword,
+          obscureText: !_verPass,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Confirmar contraseña *',
+          ),
+        ),
+        const SizedBox(height: 12),
+        PasswordChecklistWidget(checks: pwdEval.checks),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final errores = _evaluarErroresCliente();
-    final pwdEval =
-        Validadores.evaluarPassword(_password.text, _confirmPassword.text);
-    final formularioValido =
-        errores.values.every((e) => e == null) && pwdEval.allValid;
+    final esUltimoPaso = _pasoActual == _tituloPorPaso.length - 1;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Registro de cliente')),
@@ -393,39 +1137,16 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.primarySoft,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.verified_user_outlined,
-                        color: AppColors.primary),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Crea tu cuenta completando tus datos personales, información laboral y domicilio.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _progresoPaso(),
+              const SizedBox(height: 16),
               if (_errorGlobal != null) ...[
-                const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AppColors.errorSoft,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: AppColors.error.withValues(alpha: 0.4)),
+                    border:
+                        Border.all(color: AppColors.error.withValues(alpha: 0.4)),
                   ),
                   child: Row(
                     children: [
@@ -445,582 +1166,48 @@ class _RegistroPageState extends ConsumerState<RegistroPage> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 16),
               ],
-              const SizedBox(height: 16),
-
-              // 1. Datos personales
-              _seccionCard(
-                numero: '1',
-                titulo: 'Datos personales',
-                icono: Icons.person_outline,
-                children: [
-                  TextFormField(
-                    controller: _nombre,
-                    textCapitalization: TextCapitalization.words,
-                    onChanged: (_) => setState(() => _limpiarErrorServidor('nombre')),
-                    decoration: InputDecoration(
-                      labelText: 'Primer nombre *',
-                      hintText: 'Ej. María',
-                      errorText: _errorCampo(
-                          'nombre', errores['nombre'], _nombre.text),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _segundoNombre,
-                    textCapitalization: TextCapitalization.words,
-                    onChanged: (_) => setState(
-                        () => _limpiarErrorServidor('segundoNombre')),
-                    decoration: InputDecoration(
-                      labelText: 'Segundo nombre (opcional)',
-                      hintText: 'Opcional',
-                      errorText: _errorCampo('segundoNombre',
-                          errores['segundoNombre'], _segundoNombre.text),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _apellidoPaterno,
-                    textCapitalization: TextCapitalization.words,
-                    onChanged: (_) => setState(
-                        () => _limpiarErrorServidor('apellidoPaterno')),
-                    decoration: InputDecoration(
-                      labelText: 'Apellido paterno *',
-                      hintText: 'Ej. González',
-                      errorText: _errorCampo('apellidoPaterno',
-                          errores['apellidoPaterno'], _apellidoPaterno.text),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _apellidoMaterno,
-                    textCapitalization: TextCapitalization.words,
-                    onChanged: (_) => setState(
-                        () => _limpiarErrorServidor('apellidoMaterno')),
-                    decoration: InputDecoration(
-                      labelText: 'Apellido materno *',
-                      hintText: 'Ej. López',
-                      errorText: _errorCampo('apellidoMaterno',
-                          errores['apellidoMaterno'], _apellidoMaterno.text),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _fechaNacCtrl,
-                    readOnly: true,
-                    onTap: _seleccionarFecha,
-                    decoration: InputDecoration(
-                      labelText: 'Fecha de nacimiento * (Mayor de 18 años)',
-                      hintText: 'AAAA-MM-DD',
-                      suffixIcon: const Icon(Icons.calendar_today_outlined),
-                      errorText: _errorCampo('fechaNacimiento',
-                          errores['fechaNacimiento'], _fechaNacCtrl.text),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: _sexo,
-                    decoration: const InputDecoration(labelText: 'Sexo *'),
-                    items: const [
-                      DropdownMenuItem(value: 'HOMBRE', child: Text('Hombre (H)')),
-                      DropdownMenuItem(value: 'MUJER', child: Text('Mujer (M)')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _sexo = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: _estadoCivil,
-                    decoration:
-                        const InputDecoration(labelText: 'Estado civil *'),
-                    items: const [
-                      DropdownMenuItem(value: 'SOLTERO', child: Text('Soltero(a)')),
-                      DropdownMenuItem(value: 'CASADO', child: Text('Casado(a)')),
-                      DropdownMenuItem(
-                          value: 'DIVORCIADO', child: Text('Divorciado(a)')),
-                      DropdownMenuItem(value: 'VIUDO', child: Text('Viudo(a)')),
-                      DropdownMenuItem(
-                          value: 'UNION_LIBRE', child: Text('Unión libre')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _estadoCivil = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: _nacionalidad,
-                    decoration:
-                        const InputDecoration(labelText: 'Nacionalidad *'),
-                    items: const [
-                      DropdownMenuItem(value: 'MEXICANA', child: Text('Mexicana')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _nacionalidad = v);
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // 2. Identificación oficial
-              _seccionCard(
-                numero: '2',
-                titulo: 'Identificación oficial',
-                icono: Icons.badge_outlined,
-                children: [
-                  TextFormField(
-                    controller: _curp,
-                    inputFormatters: [
-                      _UpperCaseFormatter(),
-                      LengthLimitingTextInputFormatter(18),
-                    ],
-                    onChanged: (_) =>
-                        setState(() => _limpiarErrorServidor('curp')),
-                    decoration: InputDecoration(
-                      labelText: 'CURP (18 caracteres) *',
-                      hintText: 'AAAA000000HDFRRR00',
-                      counterText: '${_curp.text.length}/18',
-                      errorText:
-                          _errorCampo('curp', errores['curp'], _curp.text),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _rfc,
-                    inputFormatters: [
-                      _UpperCaseFormatter(),
-                      LengthLimitingTextInputFormatter(13),
-                    ],
-                    onChanged: (_) =>
-                        setState(() => _limpiarErrorServidor('rfc')),
-                    decoration: InputDecoration(
-                      labelText: 'RFC (12 o 13 caracteres) *',
-                      hintText: 'AAAA000000XXX',
-                      counterText: '${_rfc.text.length}/13',
-                      errorText: _errorCampo('rfc', errores['rfc'], _rfc.text),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // 3. Contacto
-              _seccionCard(
-                numero: '3',
-                titulo: 'Contacto',
-                icono: Icons.contact_mail_outlined,
-                children: [
-                  TextFormField(
-                    controller: _correo,
-                    keyboardType: TextInputType.emailAddress,
-                    inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                    onChanged: (_) =>
-                        setState(() => _limpiarErrorServidor('correo')),
-                    decoration: InputDecoration(
-                      labelText: 'Correo electrónico *',
-                      hintText: 'correo@ejemplo.com',
-                      errorText: _errorCampo(
-                          'correo', errores['correo'], _correo.text),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _telMovil,
-                    keyboardType: TextInputType.phone,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(10),
-                    ],
-                    onChanged: (_) => setState(
-                        () => _limpiarErrorServidor('telefonoMovil')),
-                    decoration: InputDecoration(
-                      labelText: 'Teléfono móvil (10 dígitos) *',
-                      hintText: '5512345678',
-                      counterText: '${_telMovil.text.length}/10',
-                      errorText: _errorCampo('telefonoMovil',
-                          errores['telefonoMovil'], _telMovil.text),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _telAlterno,
-                    keyboardType: TextInputType.phone,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(10),
-                    ],
-                    onChanged: (_) => setState(
-                        () => _limpiarErrorServidor('telefonoAlterno')),
-                    decoration: InputDecoration(
-                      labelText: 'Teléfono alterno (opcional)',
-                      hintText: 'Opcional 10 dígitos',
-                      errorText: _errorCampo('telefonoAlterno',
-                          errores['telefonoAlterno'], _telAlterno.text),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // 4. Información laboral
-              _seccionCard(
-                numero: '4',
-                titulo: 'Información laboral',
-                icono: Icons.work_outline,
-                children: [
-                  if (_cargandoCatalogos) ...[
-                    const LinearProgressIndicator(),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Cargando catálogos...',
-                      style: TextStyle(
-                          fontSize: 12.5, color: AppColors.textSecondary),
-                    ),
-                  ] else if (_errorCatalogos != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.errorSoft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(_errorCatalogos!,
-                              style: const TextStyle(
-                                  color: AppColors.error, fontSize: 13)),
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            onPressed: _cargarCatalogos,
-                            icon: const Icon(Icons.refresh, size: 18),
-                            label: const Text('Reintentar'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ] else ...[
-                    DropdownButtonFormField<int>(
-                      initialValue: _ocupacionId,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: 'Ocupación *',
-                        errorText: _erroresServidor['ocupacionId'],
-                      ),
-                      items: _ocupaciones
-                          .map((o) => DropdownMenuItem(
-                              value: o.id, child: Text(o.nombre)))
-                          .toList(),
-                      onChanged: (v) => setState(() {
-                        _ocupacionId = v;
-                        _limpiarErrorServidor('ocupacionId');
-                      }),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<int>(
-                      initialValue: _puestoId,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: 'Puesto *',
-                        errorText: _erroresServidor['puestoId'],
-                      ),
-                      items: _puestos
-                          .map((p) => DropdownMenuItem(
-                              value: p.id, child: Text(p.nombre)))
-                          .toList(),
-                      onChanged: (v) => setState(() {
-                        _puestoId = v;
-                        _limpiarErrorServidor('puestoId');
-                      }),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<int>(
-                      initialValue: _rangoSalarialId,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: 'Rango salarial mensual *',
-                        errorText: _erroresServidor['rangoSalarialId'],
-                      ),
-                      items: _rangos
-                          .map((r) => DropdownMenuItem(
-                              value: r.id, child: Text(r.etiqueta)))
-                          .toList(),
-                      onChanged: (v) => setState(() {
-                        _rangoSalarialId = v;
-                        _limpiarErrorServidor('rangoSalarialId');
-                      }),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _empresa,
-                    inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                    onChanged: (_) =>
-                        setState(() => _limpiarErrorServidor('empresa')),
-                    decoration: InputDecoration(
-                      labelText: 'Empresa (opcional)',
-                      hintText: 'Opcional',
-                      errorText: _errorCampo(
-                          'empresa', errores['empresa'], _empresa.text),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // 5. Domicilio
-              _seccionCard(
-                numero: '5',
-                titulo: 'Domicilio',
-                icono: Icons.location_on_outlined,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _cp,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(5),
-                          ],
-                          onChanged: (v) {
-                            setState(() {
-                              _limpiarErrorServidor('cp');
-                              if (v.length < 5) {
-                                _colonias = const [];
-                                _colonia = null;
-                                _municipio.clear();
-                                _estado.clear();
-                                _cpValido = false;
-                                _cpMensaje = null;
-                                _ultimoCpConsultado = '';
-                              }
-                            });
-                            if (v.length == 5) {
-                              _consultarCp(v);
-                            }
-                          },
-                          decoration: InputDecoration(
-                            labelText: 'Código Postal (5 dígitos) *',
-                            hintText: '06700',
-                            counterText: '${_cp.text.length}/5',
-                            errorText:
-                                _errorCampo('cp', errores['cp'], _cp.text),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 112,
-                        height: 52,
-                        child: OutlinedButton(
-                          onPressed: _cpCargando || _cp.text.length != 5
-                              ? null
-                              : () => _consultarCp(_cp.text),
-                          child: _cpCargando
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Text('Buscar CP'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_cpMensaje != null) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: _cpValido
-                            ? AppColors.successSoft
-                            : AppColors.errorSoft,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _cpValido
-                                ? Icons.check_circle_outline
-                                : Icons.error_outline,
-                            size: 16,
-                            color: _cpValido
-                                ? AppColors.success
-                                : AppColors.error,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              _cpMensaje!,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: _cpValido
-                                    ? AppColors.success
-                                    : AppColors.error,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    key: ValueKey('colonia-$_ultimoCpConsultado-${_colonias.length}'),
-                    initialValue: _colonias.contains(_colonia) ? _colonia : null,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: 'Colonia *',
-                      hintText: _colonias.isEmpty
-                          ? 'Ingresa primero un CP válido'
-                          : 'Selecciona una colonia',
-                      errorText: _erroresServidor['colonia'],
-                    ),
-                    items: _colonias
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: _colonias.isEmpty
-                        ? null
-                        : (v) => setState(() {
-                              _colonia = v;
-                              _limpiarErrorServidor('colonia');
-                            }),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _municipio,
-                    readOnly: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Municipio / Alcaldía',
-                      hintText: 'Autocompletado por código postal',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _estado,
-                    readOnly: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Estado',
-                      hintText: 'Autocompletado por código postal',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _calle,
-                    inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                    onChanged: (_) =>
-                        setState(() => _limpiarErrorServidor('calle')),
-                    decoration: InputDecoration(
-                      labelText: 'Calle *',
-                      hintText: 'Av. Insurgentes Sur',
-                      errorText: _errorCampo(
-                          'calle', errores['calle'], _calle.text),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _numExt,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(20)
-                          ],
-                          onChanged: (_) => setState(
-                              () => _limpiarErrorServidor('numeroExterior')),
-                          decoration: InputDecoration(
-                            labelText: 'Núm. exterior *',
-                            hintText: '123',
-                            errorText: _errorCampo('numeroExterior',
-                                errores['numeroExterior'], _numExt.text),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _numInt,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(20)
-                          ],
-                          onChanged: (_) => setState(
-                              () => _limpiarErrorServidor('numeroInterior')),
-                          decoration: InputDecoration(
-                            labelText: 'Núm. interior',
-                            hintText: 'Opcional',
-                            errorText: _errorCampo('numeroInterior',
-                                errores['numeroInterior'], _numInt.text),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // 6. Credenciales
-              _seccionCard(
-                numero: '6',
-                titulo: 'Credenciales de acceso',
-                icono: Icons.lock_outline,
-                children: [
-                  TextFormField(
-                    controller: _password,
-                    obscureText: !_verPass,
-                    onChanged: (_) =>
-                        setState(() => _limpiarErrorServidor('password')),
-                    decoration: InputDecoration(
-                      labelText: 'Contraseña *',
-                      errorText: _erroresServidor['password'],
-                      suffixIcon: IconButton(
-                        icon: Icon(_verPass
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined),
-                        onPressed: () => setState(() => _verPass = !_verPass),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _confirmPassword,
-                    obscureText: !_verPass,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Confirmar contraseña *',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  PasswordChecklistWidget(checks: pwdEval.checks),
-                ],
-              ),
+              _construirPasoActual(errores),
               const SizedBox(height: 20),
-
-              ElevatedButton(
-                onPressed: formularioValido && !_enviando ? _registrar : null,
-                child: _enviando
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text('Registrarme'),
+              Row(
+                children: [
+                  if (_pasoActual > 0) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _enviando ? null : _pasoAnterior,
+                        icon: const Icon(Icons.arrow_back, size: 18),
+                        label: const Text('Atrás'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      onPressed: _enviando
+                          ? null
+                          : (esUltimoPaso ? _intentarRegistrar : _siguientePaso),
+                      child: _enviando
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(esUltimoPaso ? 'Registrarme' : 'Continuar'),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('¿Ya tienes cuenta? Inicia sesión aquí'),
-              ),
+              if (_pasoActual == 0)
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('¿Ya tienes cuenta? Inicia sesión aquí'),
+                ),
               const SizedBox(height: 16),
             ],
           ),

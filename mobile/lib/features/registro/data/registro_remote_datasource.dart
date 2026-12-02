@@ -36,6 +36,19 @@ class RegistroRemoteDataSource {
     return CodigoPostalInfo.fromJson(datos as Map<String, dynamic>);
   }
 
+  Future<bool> correoDisponible(String correo) async {
+    final res = await dio.get(
+      '/clientes/correo-disponible',
+      queryParameters: {'correo': correo},
+    );
+    final datos = _unwrap(res.data);
+    if (datos is bool) return datos;
+    if (datos is Map && datos['disponible'] is bool) {
+      return datos['disponible'] as bool;
+    }
+    return true;
+  }
+
   Future<RegistroResultado> registrarCliente(
       Map<String, dynamic> payload) async {
     final res = await dio.post('/clientes', data: payload);

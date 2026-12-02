@@ -511,7 +511,30 @@ class _PerfilPageState extends ConsumerState<PerfilPage> {
           const SizedBox(height: 16),
 
           OutlinedButton.icon(
-            onPressed: () => authCtrl.logout(),
+            onPressed: () async {
+              final confirmar = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  icon: const Icon(Icons.logout, color: AppColors.error),
+                  title: const Text('¿Cerrar sesión?'),
+                  content: const Text(
+                      'Tendrás que iniciar sesión de nuevo para volver a usar la app.'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Cancelar'),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.error),
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Sí, salir'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmar == true) authCtrl.logout();
+            },
             icon: const Icon(Icons.logout, color: AppColors.error),
             label: const Text(
               'Cerrar sesión',

@@ -19,6 +19,7 @@ class DioClient {
         final path = opts.path;
         final esPublico = path.contains('/auth/login') ||
             path.contains('/auth/verify-otp') ||
+            path.contains('/clientes/correo-disponible') ||
             (path == '/clientes' && opts.method.toUpperCase() == 'POST');
         if (!esPublico) {
           final t = await store.readToken();
@@ -28,9 +29,12 @@ class DioClient {
       },
       onError: (e, handler) async {
         final path = e.requestOptions.path;
-        final isAuthEndpoint =
-            path.contains('/auth/login') || path.contains('/auth/verify-otp');
-        if (e.response?.statusCode == 401 && !isAuthEndpoint) {
+        final esPublico = path.contains('/auth/login') ||
+            path.contains('/auth/verify-otp') ||
+            path.contains('/clientes/correo-disponible') ||
+            (path == '/clientes' &&
+                e.requestOptions.method.toUpperCase() == 'POST');
+        if (e.response?.statusCode == 401 && !esPublico) {
           await store.clear();
           onUnauthorized?.call();
         }

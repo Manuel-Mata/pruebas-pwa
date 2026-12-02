@@ -5,6 +5,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../catalogo/presentation/catalogo_page.dart';
 import '../../compras/presentation/historial_page.dart';
 import '../../perfil/presentation/perfil_page.dart';
+import 'inicio_page.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
@@ -14,7 +15,7 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _tab = 0;
-  final _titulos = const ['Catálogo', 'Historial', 'Mi Perfil'];
+  final _titulos = const ['Inicio', 'Catálogo', 'Historial', 'Mi Perfil'];
   bool _promptMostrado = false;
 
   @override
@@ -104,12 +105,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       appBar: AppBar(title: Text(_titulos[_tab])),
       body: IndexedStack(
         index: _tab,
-        children: const [CatalogoPage(), HistorialPage(), PerfilPage()],
+        children: [
+          InicioPage(onIrATab: (i) => setState(() => _tab = i)),
+          const CatalogoPage(),
+          const HistorialPage(),
+          const PerfilPage(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Inicio',
+          ),
           NavigationDestination(
             icon: Icon(Icons.grid_view_outlined),
             selectedIcon: Icon(Icons.grid_view_rounded),

@@ -14,6 +14,8 @@ import 'ticket_widget.dart';
 String _generarUpc() =>
     'upc-${DateTime.now().millisecondsSinceEpoch}-${DateTime.now().microsecond}';
 
+enum _PasoCompra { form, confirmar, resultado }
+
 class ComprarPage extends ConsumerStatefulWidget {
   final Producto producto;
   const ComprarPage({super.key, required this.producto});
@@ -27,6 +29,10 @@ class _ComprarPageState extends ConsumerState<ComprarPage> {
   bool _procesando = false;
   String? _error;
   Transaccion? _resultado;
+  DateTime? _fechaLocalResultado;
+
+  _PasoCompra _paso = _PasoCompra.form;
+  String _claveOperacion = '';
 
   bool get _esTelefono => widget.producto.tipoFront == 1;
 
@@ -39,7 +45,7 @@ class _ComprarPageState extends ConsumerState<ComprarPage> {
   bool get _saldoInsuficiente =>
       _cuenta != null && _cuenta!.saldo < widget.producto.precio;
 
-  Future<void> _pagar() async {
+  void _irAConfirmar() {
     final errRef =
         Validadores.referencia(_referencia.text, esTelefono: _esTelefono);
     if (_cuenta == null) {
@@ -54,22 +60,40 @@ class _ComprarPageState extends ConsumerState<ComprarPage> {
       setState(() => _error = 'Saldo insuficiente en la cuenta seleccionada.');
       return;
     }
+    setState(() {
+      _error = null;
+      _claveOperacion = _generarUpc();
+      _paso = _PasoCompra.confirmar;
+    });
+  }
 
+  void _volverAModificar() {
+    setState(() => _paso = _PasoCompra.form);
+  }
+
+  Future<void> _confirmarPago() async {
     setState(() {
       _procesando = true;
       _error = null;
       _resultado = null;
     });
+    final fechaLocal = DateTime.now();
     try {
       final tx = await ref.read(comprasDataSourceProvider).comprar(
             cuentaId: _cuenta!.id,
             idServicio: widget.producto.idServicio,
             idProducto: widget.producto.idProducto,
             referenciaPago: _referencia.text.trim(),
-            idempotencyKey: _generarUpc(),
+            idempotencyKey: _claveOperacion,
           );
       if (!mounted) return;
-      setState(() => _resultado = tx);
+      setState(() {
+        _resultado = tx;
+        _fechaLocalResultado = (tx.fechaSolicitud == null || tx.fechaSolicitud!.isEmpty)
+            ? fechaLocal
+            : null;
+        _paso = _PasoCompra.resultado;
+      });
       ref.invalidate(historialProvider);
       ref.invalidate(misCuentasProvider);
     } catch (e) {
@@ -90,11 +114,10 @@ class _ComprarPageState extends ConsumerState<ComprarPage> {
     final refErr = refTexto.isEmpty
         ? null
         : Validadores.referencia(_referencia.text, esTelefono: _esTelefono);
-    final puedePagar = _cuenta != null &&
+    final puedeContinuar = _cuenta != null &&
         refTexto.isNotEmpty &&
         refErr == null &&
-        !_saldoInsuficiente &&
-        !_procesando;
+        !_saldoInsuficiente;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Comprar servicio')),
@@ -102,69 +125,71 @@ class _ComprarPageState extends ConsumerState<ComprarPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 26,
-                      backgroundColor: estilo.color.withValues(alpha: 0.14),
-                      child: Icon(estilo.icon, color: estilo.color, size: 28),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            p.servicio,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          Text(
-                            p.producto,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          if (p.legend != null && p.legend!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                p.legend!,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
-                                ),
+            if (_paso != _PasoCompra.resultado)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 26,
+                        backgroundColor: estilo.color.withValues(alpha: 0.14),
+                        child: Icon(estilo.icon, color: estilo.color, size: 28),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              p.servicio,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textSecondary,
                               ),
                             ),
-                        ],
+                            Text(
+                              p.producto,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            if (p.legend != null && p.legend!.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  p.legend!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '\$${p.precio.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                      const SizedBox(width: 8),
+                      Text(
+                        '\$${p.precio.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
             const SizedBox(height: 16),
-            if (_resultado != null) ...[
-              _ResultadoCompra(tx: _resultado!),
-              const SizedBox(height: 16),
-            ],
-            if (_resultado == null)
+            if (_paso == _PasoCompra.resultado && _resultado != null)
+              _ResultadoCompra(
+                tx: _resultado!,
+                fechaLocal: _fechaLocalResultado,
+              ),
+            if (_paso == _PasoCompra.form)
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -262,8 +287,110 @@ class _ComprarPageState extends ConsumerState<ComprarPage> {
                         ),
                       ],
                       const SizedBox(height: 18),
+                      ElevatedButton.icon(
+                        onPressed: puedeContinuar ? _irAConfirmar : null,
+                        icon: const Icon(Icons.arrow_forward, size: 18),
+                        label: const Text('Continuar'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_paso == _PasoCompra.confirmar)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.receipt_long,
+                              color: AppColors.primary, size: 22),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Confirmar y pagar',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Revisa los datos antes de confirmar. Al confirmar se envía el pago una sola vez.',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 24),
+                      _filaConfirmar('Producto', p.producto),
+                      _filaConfirmar(
+                        'Cuenta',
+                        _cuenta != null ? _cuenta!.numeroCuenta : '—',
+                      ),
+                      _filaConfirmar(
+                          'Importe total', '\$${p.precio.toStringAsFixed(2)} MXN'),
+                      _filaConfirmar('Destino', refTexto),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceMuted,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Clave de esta operación (evita cobros duplicados)',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _claveOperacion,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.errorSoft,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(
+                                color: AppColors.error, fontSize: 13),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
                       ElevatedButton(
-                        onPressed: puedePagar ? _pagar : null,
+                        onPressed: _procesando ? null : _confirmarPago,
                         child: _procesando
                             ? const SizedBox(
                                 width: 22,
@@ -273,7 +400,13 @@ class _ComprarPageState extends ConsumerState<ComprarPage> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Text('Pagar ahora'),
+                            : Text(
+                                'Confirmar y pagar \$${p.precio.toStringAsFixed(2)} MXN'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: _procesando ? null : _volverAModificar,
+                        child: const Text('Modificar datos'),
                       ),
                     ],
                   ),
@@ -284,11 +417,52 @@ class _ComprarPageState extends ConsumerState<ComprarPage> {
       ),
     );
   }
+
+  Widget _filaConfirmar(String etiqueta, String valor) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              etiqueta,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              valor,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ResultadoCompra extends StatelessWidget {
   final Transaccion tx;
-  const _ResultadoCompra({required this.tx});
+  final DateTime? fechaLocal;
+  const _ResultadoCompra({required this.tx, this.fechaLocal});
+
+  Future<void> _copiarFolio(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: '#${tx.id}'));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Folio copiado'), duration: Duration(seconds: 2)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final fallida = tx.estado != 'EXITOSA';
@@ -306,36 +480,39 @@ class _ResultadoCompra extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Column(
               children: [
-                Icon(
-                  fallida
-                      ? Icons.cancel_outlined
-                      : Icons.check_circle_outline,
-                  color: fallida ? AppColors.error : AppColors.success,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    fallida
-                        ? 'No se pudo realizar la venta'
-                        : 'Compra exitosa',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: fallida ? AppColors.error : AppColors.success,
-                    ),
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: (fallida ? AppColors.error : AppColors.success)
+                      .withValues(alpha: 0.15),
+                  child: Icon(
+                    fallida ? Icons.close_rounded : Icons.check_rounded,
+                    color: fallida ? AppColors.error : AppColors.success,
+                    size: 28,
                   ),
                 ),
+                const SizedBox(height: 10),
+                Text(
+                  fallida ? 'Pago no completado' : 'Pago confirmado',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: fallida ? AppColors.error : AppColors.success,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  fallida
+                      ? (tx.mensaje ??
+                          'El servicio del proveedor no estuvo disponible. Tu saldo no fue descontado.')
+                      : 'El servidor confirmó tu pago.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.textSecondary),
+                ),
               ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              fallida
-                  ? 'No pudimos completar tu pago en este momento. Tu saldo no fue descontado.'
-                  : 'Tu pago se realizó correctamente.',
-              style: const TextStyle(
-                  fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 14),
             Container(
@@ -345,13 +522,53 @@ class _ResultadoCompra extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.border),
               ),
-              child: TicketView(t: tx),
+              child: TicketView(t: tx, fechaLocal: fechaLocal),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.receipt_long, size: 16, color: AppColors.primary),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Este comprobante es constancia válida de tu pago. El folio es único e irrepetible y queda registrado en tu historial.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back),
-              label: const Text('Volver al catálogo'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _copiarFolio(context),
+                    icon: const Icon(Icons.copy, size: 16),
+                    label: const Text('Copiar folio'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back, size: 16),
+                    label: const Text('Volver'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
