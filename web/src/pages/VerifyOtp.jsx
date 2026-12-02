@@ -4,7 +4,8 @@ import { useAuth } from '../hooks/useAuth';
 import { IconCheck, IconInfo, IconChevronLeft } from '../components/Icons';
 
 export default function VerifyOtp() {
-  const { pendingEmail, canResendOtp, resendOtp, verifyOtp } = useAuth();
+  const { pendingEmail, pendingMetodo, canResendOtp, resendOtp, verifyOtp } = useAuth();
+  const esTotp = pendingMetodo === 'TOTP';
   const navigate = useNavigate();
 
   const [correo, setCorreo] = useState(pendingEmail);
@@ -81,7 +82,11 @@ export default function VerifyOtp() {
           Código de verificación
         </h1>
         <p style={{ margin: '0 0 20px', color: 'var(--text-muted)', fontSize: '0.86rem' }}>
-          Ingresa el código numérico de 6 dígitos enviado a <strong>{correo}</strong> (válido por 5 minutos, máximo 3 intentos).
+          {esTotp ? (
+            <>Abre <strong>Google Authenticator</strong> e ingresa el código de 6 dígitos de GestoPago para <strong>{correo}</strong>.</>
+          ) : (
+            <>Ingresa el código numérico de 6 dígitos enviado a <strong>{correo}</strong> (válido por 5 minutos, máximo 3 intentos).</>
+          )}
         </p>
 
         {info && <div className="alert alert-success">{info}</div>}
@@ -105,7 +110,7 @@ export default function VerifyOtp() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="otp-codigo">
-              Código OTP (6 dígitos)
+              {esTotp ? 'Código de Google Authenticator (6 dígitos)' : 'Código OTP (6 dígitos)'}
             </label>
             <input
               id="otp-codigo"
@@ -144,7 +149,7 @@ export default function VerifyOtp() {
           </button>
         </form>
 
-        {canResendOtp && (
+        {canResendOtp && !esTotp && (
           <div style={{ marginTop: '14px', textAlign: 'center' }}>
             <button
               type="button"

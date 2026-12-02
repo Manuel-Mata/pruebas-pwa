@@ -6,6 +6,7 @@ import {
   IconCopy,
   IconPrinter,
   IconReceipt,
+  IconInfo,
 } from './Icons';
 
 function formatearFecha(iso) {
@@ -125,9 +126,24 @@ export default function TicketModal({ transaccion, onClose, inline = false }) {
         <IconReceipt size={16} />
         <span>
           {LEYENDA_LEGAL}
-          {transaccion.legend ? ` ${transaccion.legend}` : ''}
         </span>
       </div>
+      {(transaccion.leyenda || transaccion.legend) && (
+        <div className="ticket-leyenda" style={{ marginTop: '8px' }}>
+          <IconInfo size={16} />
+          <span><strong>Leyenda del servicio:</strong> {transaccion.leyenda || transaccion.legend}</span>
+        </div>
+      )}
+      {transaccion.ticketEnviado === true && (
+        <div className="alert alert-success" style={{ marginTop: '10px' }}>
+          Te enviamos el comprobante a tu correo electrónico.
+        </div>
+      )}
+      {transaccion.ticketEnviado === false && (
+        <div className="alert alert-warning" style={{ marginTop: '10px' }}>
+          No pudimos enviar el comprobante a tu correo. Puedes descargarlo desde aquí o consultarlo en tu historial.
+        </div>
+      )}
 
       <div className="ticket-acciones">
         <button type="button" className="btn btn-secondary btn-sm" onClick={copiarFolio}>

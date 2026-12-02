@@ -13,7 +13,7 @@ import {
   validarNumeroExterior,
   validarRfc,
   validarTelefono,
-  validarTextoLibre,
+  validarTextoLibre, validarNumeroInterior, sanitizarNombre, sanitizarNumeroDomicilio
 } from '../utils/validators';
 import {
   IconCheck,
@@ -178,7 +178,14 @@ export default function Registro({ embedded = false, onSuccess }) {
     }
   }
 
-  function updateField(campo, valor) {
+  const CAMPOS_NOMBRE = ['nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno'];
+
+  function updateField(campo, valorCrudo) {
+    let valor = valorCrudo;
+    if (CAMPOS_NOMBRE.includes(campo)) valor = sanitizarNombre(valorCrudo);
+    if (campo === 'numeroExterior' || campo === 'numeroInterior') {
+      valor = sanitizarNumeroDomicilio(valorCrudo);
+    }
     setForm((prev) => ({ ...prev, [campo]: valor }));
     if (serverFieldErrors[campo]) {
       setServerFieldErrors((prev) => {
@@ -224,9 +231,37 @@ export default function Registro({ embedded = false, onSuccess }) {
       colonia: form.colonia ? '' : 'Selecciona una colonia válida del CP.',
       calle: validarTextoLibre(form.calle, 'La calle', 100, true),
       numeroExterior: validarNumeroExterior(form.numeroExterior, true),
-      numeroInterior: validarTextoLibre(form.numeroInterior, 'El número interior', 20, false),
+      numeroInterior: validarNumeroInterior(form.numeroInterior, false),
     };
   }, [form]);
+
+  // Cada campo se habilita solo cuando el requisito previo está lleno y es válido
+  const REQUISITO_PREVIO = {
+    segundoNombre: 'nombre',
+    apellidoPaterno: 'nombre',
+    apellidoMaterno: 'apellidoPaterno',
+    fechaNacimiento: 'apellidoMaterno',
+    sexo: 'fechaNacimiento',
+    estadoCivil: 'sexo',
+    nacionalidad: 'estadoCivil',
+    rfc: 'curp',
+    telefonoMovil: 'correo',
+    telefonoAlterno: 'telefonoMovil',
+    calle: 'colonia',
+    numeroExterior: 'calle',
+    numeroInterior: 'numeroExterior',
+    confirmPassword: 'password',
+  };
+
+  function bloqueado(campo) {
+    const req = REQUISITO_PREVIO[campo];
+    if (!req) return false;
+    if (req === 'password') return !form.password || !evaluarPassword(form.password).allValid;
+    if (req === 'sexo' || req === 'estadoCivil') return bloqueado(req);
+    if (!form[req]) return true;
+    if (req === 'correo' && (correoCheck.status === 'checking' || correoCheck.status === 'taken')) return true;
+    return Boolean(clientErrors[req]);
+  }
 
   // Campos que pertenecen a cada paso, para bloquear el avance hasta que estén completos y válidos
   const CAMPOS_POR_PASO = {
@@ -432,6 +467,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-segundoNombre"
+            disabled={bloqueado('segundoNombre')}
             type="text"
             className={`form-input ${form.segundoNombre ? (clientErrors.segundoNombre || serverFieldErrors.segundoNombre ? 'input-error' : 'input-valid') : ''}`}
             value={form.segundoNombre}
@@ -447,6 +483,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-apellidoPaterno"
+            disabled={bloqueado('apellidoPaterno')}
             type="text"
             className={`form-input ${form.apellidoPaterno ? (clientErrors.apellidoPaterno || serverFieldErrors.apellidoPaterno ? 'input-error' : 'input-valid') : ''}`}
             value={form.apellidoPaterno}
@@ -463,6 +500,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-apellidoMaterno"
+            disabled={bloqueado('apellidoMaterno')}
             type="text"
             className={`form-input ${form.apellidoMaterno ? (clientErrors.apellidoMaterno || serverFieldErrors.apellidoMaterno ? 'input-error' : 'input-valid') : ''}`}
             value={form.apellidoMaterno}
@@ -479,6 +517,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-fechaNacimiento"
+            disabled={bloqueado('fechaNacimiento')}
             type="date"
             className={`form-input ${form.fechaNacimiento ? (clientErrors.fechaNacimiento ? 'input-error' : 'input-valid') : ''}`}
             value={form.fechaNacimiento}
@@ -494,6 +533,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <select
             id="reg-sexo"
+            disabled={bloqueado('sexo')}
             className="form-select"
             value={form.sexo}
             onChange={(e) => updateField('sexo', e.target.value)}
@@ -509,6 +549,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <select
             id="reg-estadoCivil"
+            disabled={bloqueado('estadoCivil')}
             className="form-select"
             value={form.estadoCivil}
             onChange={(e) => updateField('estadoCivil', e.target.value)}
@@ -527,6 +568,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <select
             id="reg-nacionalidad"
+            disabled={bloqueado('nacionalidad')}
             className="form-select"
             value={form.nacionalidad}
             onChange={(e) => updateField('nacionalidad', e.target.value)}
@@ -564,6 +606,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-rfc"
+            disabled={bloqueado('rfc')}
             type="text"
             maxLength={13}
             className={`form-input mono ${form.rfc ? (clientErrors.rfc || serverFieldErrors.rfc ? 'input-error' : 'input-valid') : ''}`}
@@ -649,6 +692,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-telefonoMovil"
+            disabled={bloqueado('telefonoMovil')}
             type="tel"
             maxLength={10}
             className={`form-input ${form.telefonoMovil ? (clientErrors.telefonoMovil || serverFieldErrors.telefonoMovil ? 'input-error' : 'input-valid') : ''}`}
@@ -666,6 +710,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-telefonoAlterno"
+            disabled={bloqueado('telefonoAlterno')}
             type="tel"
             maxLength={10}
             className={`form-input ${form.telefonoAlterno ? (clientErrors.telefonoAlterno ? 'input-error' : 'input-valid') : ''}`}
@@ -860,6 +905,7 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-calle"
+            disabled={bloqueado('calle')}
             type="text"
             maxLength={100}
             className={`form-input ${form.calle ? (clientErrors.calle ? 'input-error' : 'input-valid') : ''}`}
@@ -877,12 +923,13 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-numeroExterior"
+            disabled={bloqueado('numeroExterior')}
             type="text"
-            maxLength={20}
+            maxLength={10}
             className={`form-input ${form.numeroExterior ? (clientErrors.numeroExterior ? 'input-error' : 'input-valid') : ''}`}
             value={form.numeroExterior}
             onChange={(e) => updateField('numeroExterior', e.target.value)}
-            placeholder="123 o S/N"
+            placeholder="123, 45-B o S/N (máx. 10)"
             required
           />
           {renderFeedback('numeroExterior', form.numeroExterior)}
@@ -894,8 +941,9 @@ export default function Registro({ embedded = false, onSuccess }) {
           </label>
           <input
             id="reg-numeroInterior"
+            disabled={bloqueado('numeroInterior')}
             type="text"
-            maxLength={20}
+            maxLength={10}
             className="form-input"
             value={form.numeroInterior}
             onChange={(e) => updateField('numeroInterior', e.target.value)}
@@ -940,6 +988,7 @@ export default function Registro({ embedded = false, onSuccess }) {
             </label>
             <input
               id="reg-confirmPassword"
+              disabled={bloqueado('confirmPassword')}
               type={mostrarPassword ? 'text' : 'password'}
               autoComplete="new-password"
               className="form-input"

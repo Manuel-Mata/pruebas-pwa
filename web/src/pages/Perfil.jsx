@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import authApi, { extraerMensajeError } from '../api/authApi';
 import PasswordChecklist from '../components/PasswordChecklist';
 import { IconEye, IconEyeOff } from '../components/Icons';
@@ -17,6 +18,42 @@ export default function Perfil() {
   const [pwdLoading, setPwdLoading] = useState(false);
   const [pwdMsg, setPwdMsg] = useState('');
   const [pwdError, setPwdError] = useState('');
+
+  const [totpActivo, setTotpActivo] = useState(false);
+  const [totpSetup, setTotpSetup] = useState(null);
+  const [totpCodigo, setTotpCodigo] = useState('');
+  const [totpMsg, setTotpMsg] = useState('');
+  const [totpError, setTotpError] = useState('');
+  const [totpLoading, setTotpLoading] = useState(false);
+
+  useEffect(() => {
+    authApi.get('/auth/totp/estado').then((r) => setTotpActivo(Boolean(r.data?.datos?.habilitado))).catch(() => {});
+  }, []);
+
+  async function totpIniciar() {
+    setTotpError(''); setTotpMsg(''); setTotpLoading(true);
+    try {
+      const { data } = await authApi.post('/auth/totp/setup');
+      setTotpSetup(data?.datos || null);
+      setTotpCodigo('');
+    } catch (err) {
+      setTotpError(extraerMensajeError(err, 'No se pudo iniciar la configuración.'));
+    } finally { setTotpLoading(false); }
+  }
+
+  async function totpConfirmar(accion) {
+    setTotpError(''); setTotpMsg(''); setTotpLoading(true);
+    try {
+      await authApi.post(`/auth/totp/${accion}`, { codigo: totpCodigo });
+      const activar = accion === 'enable';
+      setTotpActivo(activar);
+      setTotpSetup(null);
+      setTotpCodigo('');
+      setTotpMsg(activar ? 'Google Authenticator activado. Desde ahora iniciarás sesión con el código de la app.' : 'Google Authenticator desactivado. Volverás a recibir el código por correo.');
+    } catch (err) {
+      setTotpError(extraerMensajeError(err, 'Código incorrecto.'));
+    } finally { setTotpLoading(false); }
+  }
 
   useEffect(() => {
     let activo = true;
@@ -172,6 +209,57 @@ export default function Perfil() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={{ marginBottom: '20px' }}>
+        <h2 className="section-title" style={{ marginTop: 0 }}>Google Authenticator</h2>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+          Escanea un código QR con Google Authenticator para iniciar sesión con un código de la app en lugar del correo.
+          Estado: <strong>{totpActivo ? 'Activado' : 'Desactivado'}</strong>
+        </p>
+        {totpMsg && <div className="alert alert-success">{totpMsg}</div>}
+        {totpError && <div className="alert alert-error">{totpError}</div>}
+
+        {!totpSetup && !totpActivo && (
+          <button type="button" className="btn btn-primary" onClick={totpIniciar} disabled={totpLoading}>
+            {totpLoading ? 'Generando...' : 'Configurar Google Authenticator'}
+          </button>
+        )}
+
+        {totpSetup && (
+          <div style={{ display: 'grid', gap: '12px', justifyItems: 'start' }}>
+            <div style={{ background: '#fff', padding: '12px', borderRadius: '12px', border: '1px solid var(--border)' }}>
+              <QRCodeSVG value={totpSetup.otpauthUri} size={180} />
+            </div>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              ¿No puedes escanear? Ingresa esta clave manualmente: <strong className="mono">{totpSetup.secreto}</strong>
+            </p>
+          </div>
+        )}
+
+        {(totpSetup || totpActivo) && (
+          <div style={{ marginTop: '12px', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              className="form-input otp-input"
+              style={{ maxWidth: '180px' }}
+              placeholder="000000"
+              value={totpCodigo}
+              onChange={(e) => setTotpCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            />
+            {totpSetup ? (
+              <button type="button" className="btn btn-primary" disabled={totpLoading || totpCodigo.length !== 6} onClick={() => totpConfirmar('enable')}>
+                Verificar y activar
+              </button>
+            ) : (
+              <button type="button" className="btn btn-secondary" disabled={totpLoading || totpCodigo.length !== 6} onClick={() => totpConfirmar('disable')}>
+                Desactivar (requiere código)
+              </button>
+            )}
           </div>
         )}
       </div>

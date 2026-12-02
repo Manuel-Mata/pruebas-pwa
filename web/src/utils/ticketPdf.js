@@ -110,6 +110,13 @@ export function descargarTicketPdf(tx) {
   );
   doc.text(leyendaLegal, 14, 192);
 
+  const leyendaServicio = tx.leyenda || tx.legend;
+  if (leyendaServicio) {
+    doc.setTextColor(60, 70, 80);
+    const lineas = doc.splitTextToSize(`Leyenda del servicio: ${leyendaServicio}`, 120);
+    doc.text(lineas, 14, 192 + leyendaLegal.length * 4 + 4);
+  }
+
   const archivo = `ticket-gestopago-${tx.upc || tx.id || Date.now()}.pdf`;
   doc.save(archivo);
 }

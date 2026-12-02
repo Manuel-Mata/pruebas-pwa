@@ -84,11 +84,36 @@ export function validarTextoLibre(valor, etiqueta, max = 100, obligatorio = true
 export function validarNumeroExterior(valor, obligatorio = true) {
   if (!valor || !valor.trim()) return obligatorio ? 'El número exterior es obligatorio.' : '';
   const limpio = valor.trim();
-  if (limpio.length > 20) return 'El número exterior debe tener máximo 20 caracteres.';
+  if (limpio.length > 10) return 'El número exterior debe tener máximo 10 caracteres.';
   if (!REGEX_NUMERO_EXTERIOR.test(limpio)) {
     return 'El número exterior debe ser numérico (ej. 123, 45-B) o "S/N".';
   }
   return '';
+}
+
+/** Número interior: opcional, máximo 10 caracteres, solo letras, dígitos y guion (ej. 4, 2-B, PB). */
+export function validarNumeroInterior(valor, obligatorio = false) {
+  if (!valor || !valor.trim()) return obligatorio ? 'El número interior es obligatorio.' : '';
+  const limpio = valor.trim();
+  if (limpio.length > 10) return 'El número interior debe tener máximo 10 caracteres.';
+  if (!/^[A-Za-z0-9]+(-[A-Za-z0-9]+)?$/.test(limpio)) {
+    return 'El número interior solo admite letras, números y un guion (ej. 4, 2-B).';
+  }
+  return '';
+}
+
+/** Elimina dígitos y símbolos de un nombre o apellido (solo letras, acentos, ñ y espacios simples). */
+export function sanitizarNombre(valor = '') {
+  return valor
+    .replace(/[^A-Za-zÁÉÍÓÚÜáéíóúüÑñ ]/g, '')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^ /, '')
+    .slice(0, 60);
+}
+
+/** Número exterior/interior: mayúsculas, solo A-Z, 0-9, "/" y "-", máximo 10 caracteres. */
+export function sanitizarNumeroDomicilio(valor = '') {
+  return valor.toUpperCase().replace(/[^A-Z0-9/-]/g, '').slice(0, 10);
 }
 
 export function validarMayoriaEdad(fechaIso) {

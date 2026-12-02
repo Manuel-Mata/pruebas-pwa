@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import authApi, { TOKEN_KEY, extraerMensajeError } from '../api/authApi';
 
 const PENDING_EMAIL_KEY = 'gestopago_pending_email';
+const PENDING_METODO_KEY = 'gestopago_pending_metodo';
 const AuthContext = createContext(null);
 
 function decodeJwtPayload(token) {
@@ -24,6 +25,7 @@ function decodeJwtPayload(token) {
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [pendingEmail, setPendingEmail] = useState(() => sessionStorage.getItem(PENDING_EMAIL_KEY) || '');
+  const [pendingMetodo, setPendingMetodo] = useState(() => sessionStorage.getItem(PENDING_METODO_KEY) || 'EMAIL');
   const [sessionAlert, setSessionAlert] = useState('');
   // Mantiene en memoria efímera la contraseña solo entre Paso 1 y Paso 2 para permitir reenviar OTP
   const transientPasswordRef = useRef('');
@@ -67,6 +69,9 @@ export function AuthProvider({ children }) {
       const { data } = await authApi.post('/auth/login', { correo: normalizado, password });
       sessionStorage.setItem(PENDING_EMAIL_KEY, normalizado);
       setPendingEmail(normalizado);
+      const metodo = data?.datos?.metodo || data?.metodo || 'EMAIL';
+      sessionStorage.setItem(PENDING_METODO_KEY, metodo);
+      setPendingMetodo(metodo);
       transientPasswordRef.current = password;
       return data;
     } catch (err) {
@@ -95,8 +100,10 @@ export function AuthProvider({ children }) {
       }
       localStorage.setItem(TOKEN_KEY, jwt);
       sessionStorage.removeItem(PENDING_EMAIL_KEY);
+      sessionStorage.removeItem(PENDING_METODO_KEY);
       transientPasswordRef.current = '';
       setPendingEmail('');
+      setPendingMetodo('EMAIL');
       setToken(jwt);
       return data;
     } catch (err) {
@@ -119,6 +126,7 @@ export function AuthProvider({ children }) {
         user,
         isAuthenticated: Boolean(token && user && user.exp * 1000 > Date.now()),
         pendingEmail,
+        pendingMetodo,
         canResendOtp: Boolean(pendingEmail && transientPasswordRef.current),
         sessionAlert,
         clearSessionAlert: () => setSessionAlert(''),
